@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signer: The Silent World - Complete Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        
+        :root { 
+            --pixel-cyan: #00f2ff; 
+            --pixel-dark: #1a1a2e;
+            --pixel-gold: #ffd700;
+            --text-white: #ffffff;
+            --text-gray: #aaaaaa;
+        }
+        
+        * { 
+            margin: 0; 
+            padding: 0; 
+            box-sizing: border-box;
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+        }
+        
+        body, html { 
+            width: 100%; 
+            height: 100%; 
+            background: #000; 
+            overflow: hidden; 
+            font-family: 'Press Start 2P', monospace;
+            color: var(--text-white);
+        }
+
+        /* Video Container */
+        #video-container {
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            z-index: 1;
+            filter: grayscale(100%) brightness(0.4) contrast(1.3);
+            transition: filter 1.5s ease;
+        }
+        
+        #video-container.awakened { 
+            filter: grayscale(0%) brightness(1.1) contrast(1);
+        }
+
+        canvas { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            z-index: 5; 
+            transform: scaleX(-1);
+        }
+        
+        video { display: none; }
+
+        /* Opening Screen */
+        #intro-screen {
+            position: absolute; 
+            width: 100%; 
+            height: 100%; 
+            z-index: 1000;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1.5s;
+        }
+
+        .pixel-title {
+            font-size: 3.5rem;
+            color: var(--pixel-cyan);
+            text-align: center;
+            text-shadow: 4px 4px 0px #000, 0 0 20px var(--pixel-cyan);
+            animation: pixelGlow 2s ease-in-out infinite;
+            position: absolute;
+            top: 35%;
+            left: 50%;
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 2s;
+        }
+        
+        .pixel-title.show {
+            opacity: 1;
+        }
+
+        .story-text { 
+            font-size: 1.8rem;
+            color: var(--text-white);
+            text-align: center;
+            max-width: 800px;
+            line-height: 2.5;
+            opacity: 0;
+            transition: opacity 1.5s;
+            position: absolute;
+            padding: 20px;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-family: 'Times New Roman', serif;
+            font-style: italic;
+        }
+
+        /* Mode Selection Menu */
+        #mode-selection {
+            position: absolute;
+            top: 55%;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            opacity: 0;
+            transition: opacity 1s;
+            gap: 40px;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        #mode-selection.show {
+            display: flex;
+            opacity: 1;
+        }
+
+        .mode-btn {
+            color: var(--text-gray);
+            font-size: 0.9rem;
+            cursor: pointer;
+            padding: 20px 40px;
+            border: 3px solid var(--text-gray);
+            background: transparent;
+            transition: all 0.3s;
+            min-width: 300px;
+            text-align: center;
+        }
+
+        .mode-btn:hover {
+            color: var(--pixel-cyan);
+            border-color: var(--pixel-cyan);
+            box-shadow: 0 0 20px var(--pixel-cyan);
+            transform: scale(1.05);
+        }
+
+        .mode-description {
+            font-size: 0.5rem;
+            color: var(--text-gray);
+            margin-top: 8px;
+            line-height: 1.5;
+        }
+
+        /* Pixel Scene Container */
+        #cutscene-screen {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 900;
+            background: #000;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s;
+        }
+
+        .pixel-scene {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: calc(100% - 180px);
+            background-size: cover;
+            background-position: center;
+            image-rendering: pixelated;
+        }
+
+        /* Dialogue Box */
+        .dialogue-box {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 180px;
+            background: #000;
+            border-top: 4px solid var(--text-white);
+            padding: 20px 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .speaker-name {
+            font-size: 1rem;
+            color: var(--pixel-cyan);
+            margin-bottom: 10px;
+        }
+
+        .dialogue-text {
+            font-size: 0.85rem;
+            color: var(--text-white);
+            line-height: 1.9;
+            flex-grow: 1;
+        }
+
+        .continue-indicator {
+            text-align: right;
+            font-size: 0.7rem;
+            color: var(--text-gray);
+            animation: blink 1s ease-in-out infinite;
+        }
+
+        /* Fragment Counter */
+        #fragment-counter {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 50;
+            background: rgba(0,0,0,0.9);
+            padding: 15px 20px;
+            border: 3px solid var(--pixel-gold);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .pixel-star {
+            width: 24px;
+            height: 24px;
+            color: var(--pixel-gold);
+            font-size: 1.5rem;
+        }
+
+        #fragment-count {
+            font-size: 1rem;
+            color: var(--pixel-gold);
+        }
+
+        /* Game HUD */
+        #hud {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            z-index: 10;
+            pointer-events: none;
+            display: none;
+        }
+
+        .target-box {
+            position: absolute;
+            top: 5%;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            background: rgba(0,0,0,0.95);
+            padding: 20px 50px;
+            border: 4px solid var(--pixel-cyan);
+        }
+
+        .hud-label {
+            font-size: 0.5rem;
+            color: var(--text-gray);
+            margin-bottom: 10px;
+        }
+
+        #current-char {
+            font-size: 4rem;
+            color: var(--pixel-cyan);
+            margin: 10px 0;
+            text-shadow: 4px 4px 0px #000;
+        }
+
+        #guide-img {
+            width: 120px;
+            height: 120px;
+            margin: 10px auto;
+            display: block;
+            border: 3px solid var(--pixel-cyan);
+            background: rgba(0,242,255,0.1);
+        }
+
+        #progress-bar-container {
+            width: 100%;
+            height: 8px;
+            background: #333;
+            margin-top: 15px;
+            border: 2px solid var(--text-gray);
+        }
+
+        #progress-bar {
+            width: 0%;
+            height: 100%;
+            background: var(--pixel-cyan);
+            transition: width 0.1s linear;
+            box-shadow: 0 0 10px var(--pixel-cyan);
+        }
+
+        #hint {
+            color: var(--text-gray);
+            font-size: 0.6rem;
+            margin-top: 10px;
+        }
+
+        /* Gesture Mode Specific */
+        .word-display {
+            font-size: 2.5rem;
+            color: var(--pixel-cyan);
+            margin: 10px 0;
+            text-shadow: 4px 4px 0px #000;
+            letter-spacing: 8px;
+        }
+
+        .gesture-demo {
+            width: 250px;
+            height: 250px;
+            margin: 15px auto;
+            border: 4px solid var(--pixel-cyan);
+            background: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .gesture-placeholder {
+            width: 200px;
+            height: 200px;
+            background: #222;
+            border: 2px dashed var(--text-gray);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.6rem;
+            color: var(--text-gray);
+            text-align: center;
+            padding: 20px;
+            line-height: 1.5;
+        }
+
+        /* Pixel Art Scenes - Black & White */
+        .scene-city {
+            background: linear-gradient(180deg, #333 0%, #222 50%, #111 100%);
+            position: relative;
+        }
+
+        .scene-city::before {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 30%;
+            background: repeating-linear-gradient(
+                90deg,
+                #555 0px,
+                #555 10px,
+                #666 10px,
+                #666 20px
+            );
+        }
+
+        .pixel-door {
+            position: absolute;
+            bottom: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100px;
+            height: 140px;
+            background: linear-gradient(180deg, #444 0%, #222 100%);
+            border: 4px solid #000;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+        }
+
+        .pixel-npc {
+            position: absolute;
+            bottom: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 180px;
+            animation: npcFloat 2s ease-in-out infinite;
+        }
+
+        .pixel-npc::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 30px;
+            width: 60px;
+            height: 60px;
+            background: #ccc;
+            border: 4px solid #000;
+        }
+
+        .pixel-npc::after {
+            content: '';
+            position: absolute;
+            top: 60px;
+            left: 15px;
+            width: 90px;
+            height: 70px;
+            background: #888;
+            border: 4px solid #000;
+        }
+
+        .npc-eyes {
+            position: absolute;
+            top: 22px;
+            left: 42px;
+            width: 36px;
+            height: 12px;
+        }
+
+        .npc-eyes::before,
+        .npc-eyes::after {
+            content: '';
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background: #000;
+        }
+
+        .npc-eyes::before { left: 0; }
+        .npc-eyes::after { right: 0; }
+
+        .npc-legs {
+            position: absolute;
+            bottom: 0;
+            left: 20px;
+            width: 80px;
+            height: 50px;
+        }
+
+        .npc-legs::before,
+        .npc-legs::after {
+            content: '';
+            position: absolute;
+            width: 28px;
+            height: 50px;
+            background: #444;
+            border: 4px solid #000;
+        }
+
+        .npc-legs::before { left: 0; }
+        .npc-legs::after { right: 0; }
+
+        .npc-arm {
+            position: absolute;
+            top: 75px;
+            width: 22px;
+            height: 55px;
+            background: #aaa;
+            border: 4px solid #000;
+        }
+
+        .npc-arm.left {
+            left: -8px;
+            transform: rotate(-20deg);
+        }
+
+        .npc-arm.right {
+            right: -8px;
+            transform: rotate(20deg);
+        }
+
+        .pixel-guardian {
+            position: absolute;
+            bottom: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 100px;
+            background: linear-gradient(135deg, #666 0%, #333 100%);
+            clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
+            animation: guardianPulse 1.5s ease-in-out infinite;
+        }
+
+        .pixel-bridge {
+            position: absolute;
+            bottom: 35%;
+            left: 10%;
+            width: 80%;
+            height: 20px;
+            background: repeating-linear-gradient(
+                90deg,
+                #555 0px,
+                #555 30px,
+                #777 30px,
+                #777 60px
+            );
+            animation: bridgeBuild 2s ease-in-out;
+        }
+
+        .pixel-tower {
+            position: absolute;
+            bottom: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 200px;
+            background: linear-gradient(180deg, #fff 0%, #bbb 100%);
+            clip-path: polygon(30% 0%, 70% 0%, 100% 100%, 0% 100%);
+            box-shadow: 0 0 50px #fff;
+            animation: towerGlow 2s ease-in-out infinite;
+        }
+
+        /* Animations */
+        @keyframes pixelGlow {
+            0%, 100% { text-shadow: 4px 4px 0px #000, 0 0 20px var(--pixel-cyan); }
+            50% { text-shadow: 4px 4px 0px #000, 0 0 40px var(--pixel-cyan); }
+        }
+
+        @keyframes blink {
+            0%, 50%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.3; }
+        }
+
+        @keyframes npcFloat {
+            0%, 100% { transform: translateX(-50%) translateY(0); }
+            50% { transform: translateX(-50%) translateY(-10px); }
+        }
+
+        @keyframes guardianPulse {
+            0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.8; }
+            50% { transform: translateX(-50%) scale(1.1); opacity: 1; }
+        }
+
+        @keyframes bridgeBuild {
+            0% { width: 0%; }
+            100% { width: 80%; }
+        }
+
+        @keyframes towerGlow {
+            0%, 100% { box-shadow: 0 0 30px #fff; }
+            50% { box-shadow: 0 0 60px #fff; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- Opening Screen -->
+    <div id="intro-screen">
+        <div class="pixel-title">SIGNER</div>
+        <div id="t1" class="story-text">Sound vanished on a Tuesday.</div>
+        <div id="t2" class="story-text">It started as a whisper...<br>then silence.</div>
+        <div id="t3" class="story-text">Connection broke.<br>Cities became islands.</div>
+        <div id="t4" class="story-text">Until you found the spark<br>in your hands.</div>
+        <div id="t5" class="story-text">YOU ARE THE LAST SIGNER.</div>
+        
+        <!-- Mode Selection -->
+        <div id="mode-selection">
+            <button class="mode-btn" onclick="selectMode('letters')">
+                LEARN LETTERS
+                <div class="mode-description">Master the alphabet through fingerspelling</div>
+            </button>
+            <button class="mode-btn" onclick="selectMode('gestures')">
+                LEARN GESTURES
+                <div class="mode-description">Communicate with full word signs</div>
+            </button>
+        </div>
+    </div>
+
+    <!-- Cutscene Screen -->
+    <div id="cutscene-screen" onclick="advanceDialogue()">
+        <div class="pixel-scene" id="pixel-scene"></div>
+        <div class="dialogue-box">
+            <div class="speaker-name" id="speaker-name">SYSTEM</div>
+            <div class="dialogue-text" id="dialogue-text"></div>
+            <div class="continue-indicator">▼ CLICK TO CONTINUE</div>
+        </div>
+    </div>
+
+    <!-- Game HUD -->
+    <div id="hud">
+        <!-- Letter Mode HUD -->
+        <div class="target-box" id="letter-hud">
+            <div class="hud-label">SIGNAL RESTORATION</div>
+            <div id="current-char">A</div>
+            <img id="guide-img" src="https://www.lifeprint.com/asl101/fingerspelling/abc-gifs/a.gif">
+            <div id="progress-bar-container">
+                <div id="progress-bar"></div>
+            </div>
+            <div id="hint">FIST, THUMB SIDE</div>
+        </div>
+
+        <!-- Gesture Mode HUD -->
+        <div class="target-box" id="gesture-hud" style="display: none;">
+            <div class="hud-label">LEARN THE GESTURE</div>
+            <div class="word-display" id="word-display">HELLO</div>
+            <div class="gesture-demo">
+                <div class="gesture-placeholder" id="gesture-placeholder">
+                    WAVE YOUR HAND<br><br>
+                    Raise your open hand<br>
+                    and move it side to side
+                </div>
+            </div>
+            <div id="progress-bar-container-gesture">
+                <div id="progress-bar-gesture"></div>
+            </div>
+            <div id="hint-gesture">WAVE YOUR HAND</div>
+        </div>
+        
+        <div id="fragment-counter">
+            <span class="pixel-star">★</span>
+            <span id="fragment-count">0</span>
+        </div>
+    </div>
+
+    <!-- Video Container -->
+    <div id="video-container">
+        <video id="input_video"></video>
+    </div>
+    <canvas id="output_canvas"></canvas>
+
+    <script>
+        // ========== GAME STATE ==========
+        let gameMode = null; // 'letters' or 'gestures'
+        let totalFragments = 0;
+        let isTransitioning = false;
+        let holdTimer = 0;
+        const REQUIRED_HOLD = 30;
+        let currentLevel = 0;
+        let currentStageIndex = 0;
+        let dialogueIndex = 0;
+        let currentDialogues = [];
+
+        // ========== LETTER MODE DATA ==========
+        const letterStages = [
+            {
+                name: "Stage 1: The Sealed Door",
+                scene: "city-door",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "You arrive at the blocked city streets. Everything is quiet. No one can speak." },
+                    { speaker: "NARRATOR", text: "A locked door stands before you with mysterious symbols floating on its surface." },
+                    { speaker: "SYSTEM", text: "Learn the A-E letter gestures to unlock the door mechanism." },
+                    { speaker: "NARRATOR", text: "The door opens. An NPC appears and greets you in ASL." },
+                    { speaker: "NPC", text: "..." },
+                    { speaker: "SYSTEM", text: "You realize gestures are the only way to communicate." },
+                    { speaker: "SYSTEM", text: "+3 FRAGMENTS OBTAINED" }
+                ],
+                fragments: 3,
+                letters: [
+                    { char: 'A', hint: "FIST, THUMB SIDE", img: "a" },
+                    { char: 'B', hint: "OPEN PALM, THUMB IN", img: "b" },
+                    { char: 'C', hint: "CURVED CUP SHAPE", img: "c" },
+                    { char: 'D', hint: "INDEX FINGER UP", img: "d" },
+                    { char: 'E', hint: "CURLED FIST, THUMB UNDER", img: "e" }
+                ]
+            },
+            {
+                name: "Stage 2: The Confused Residents",
+                scene: "city-npc",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "At the end of the street, several NPCs try to guide you forward." },
+                    { speaker: "NARRATOR", text: "But you can't understand their gestures yet." },
+                    { speaker: "SYSTEM", text: "Learn F-J gestures to understand their intentions and help them move obstacles." },
+                    { speaker: "NPC", text: "..." },
+                    { speaker: "NARRATOR", text: "The NPCs gesture their thanks to you." },
+                    { speaker: "NPC", text: "You've started to communicate, but this is only the beginning." },
+                    { speaker: "SYSTEM", text: "+3 FRAGMENTS OBTAINED" }
+                ],
+                fragments: 3,
+                letters: [
+                    { char: 'F', hint: "THREE FINGERS TOGETHER", img: "f" },
+                    { char: 'G', hint: "POINT WITH INDEX & THUMB", img: "g" },
+                    { char: 'H', hint: "TWO FINGERS SIDEWAYS", img: "h" },
+                    { char: 'I', hint: "PINKY UP", img: "i" },
+                    { char: 'J', hint: "PINKY HOOK MOTION", img: "j" }
+                ]
+            },
+            {
+                name: "Stage 3: The Guardian's Challenge",
+                scene: "city-guardian",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "Deep in the city, a mysterious guardian appears, blocking your path." },
+                    { speaker: "GUARDIAN", text: "..." },
+                    { speaker: "NARRATOR", text: "The guardian challenges you with ASL gestures." },
+                    { speaker: "SYSTEM", text: "Use K-O letters to respond correctly." },
+                    { speaker: "NARRATOR", text: "The guardian dissipates. A path of light appears on the ground." },
+                    { speaker: "SYSTEM", text: "You feel the power and importance of gestures." },
+                    { speaker: "SYSTEM", text: "+4 FRAGMENTS OBTAINED" }
+                ],
+                fragments: 4,
+                letters: [
+                    { char: 'K', hint: "TWO FINGERS UP & OUT", img: "k" },
+                    { char: 'L', hint: "L SHAPE", img: "l" },
+                    { char: 'M', hint: "THUMB UNDER THREE FINGERS", img: "m" },
+                    { char: 'N', hint: "THUMB UNDER TWO FINGERS", img: "n" },
+                    { char: 'O', hint: "CIRCLE SHAPE", img: "o" }
+                ]
+            },
+            {
+                name: "Stage 4: The Broken Bridge",
+                scene: "city-bridge",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "Ahead lies a broken bridge. NPCs cannot cross." },
+                    { speaker: "SYSTEM", text: "Use P-T letter gestures to activate the bridge control mechanism." },
+                    { speaker: "NARRATOR", text: "The bridge gradually restores as you complete each gesture." },
+                    { speaker: "NARRATOR", text: "After the bridge is repaired, the NPC leads you to see the city skyline in the distance." },
+                    { speaker: "NPC", text: "There are more places in the world waiting to be explored." },
+                    { speaker: "SYSTEM", text: "+4 FRAGMENTS OBTAINED" }
+                ],
+                fragments: 4,
+                letters: [
+                    { char: 'P', hint: "K SHAPE, POINTING DOWN", img: "p" },
+                    { char: 'Q', hint: "G SHAPE, POINTING DOWN", img: "q" },
+                    { char: 'R', hint: "CROSS FINGERS", img: "r" },
+                    { char: 'S', hint: "FIST, THUMB OVER", img: "s" },
+                    { char: 'T', hint: "THUMB BETWEEN FINGERS", img: "t" }
+                ]
+            },
+            {
+                name: "Stage 5: Reawakening the Sound",
+                scene: "city-tower",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "You reach the city center. A tower has sealed the world's core sound." },
+                    { speaker: "SYSTEM", text: "Learn U-Z gestures to activate the letter symbol devices on the tower one by one." },
+                    { speaker: "NARRATOR", text: "As each gesture is recognized, symbols on the tower light up in sequence." },
+                    { speaker: "NARRATOR", text: "The tower glows brightly. The city gradually restores 'communication'." },
+                    { speaker: "NPC", text: "Thank you, Signer." },
+                    { speaker: "NARRATOR", text: "You have become the city's SIGNER. The world slowly begins to revive." },
+                    { speaker: "SYSTEM", text: "+5 FRAGMENTS OBTAINED" },
+                    { speaker: "SYSTEM", text: "GAME COMPLETE! WORLD RESTORED!" }
+                ],
+                fragments: 5,
+                letters: [
+                    { char: 'U', hint: "TWO FINGERS TOGETHER UP", img: "u" },
+                    { char: 'V', hint: "PEACE SIGN", img: "v" },
+                    { char: 'W', hint: "THREE FINGERS UP", img: "w" },
+                    { char: 'X', hint: "HOOK INDEX FINGER", img: "x" },
+                    { char: 'Y', hint: "PINKY & THUMB OUT", img: "y" },
+                    { char: 'Z', hint: "DRAW Z IN AIR", img: "z" }
+                ]
+            }
+        ];
+
+        // ========== GESTURE MODE DATA ==========
+        const gestureStages = [
+            {
+                name: "Stage 1: First Greeting",
+                word: "HELLO",
+                gesture: "wave",
+                hint: "WAVE YOUR HAND\n\nRaise your open hand\nand move it side to side",
+                scene: "city-door",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "You arrive at the blocked city streets. Everything is quiet." },
+                    { speaker: "SYSTEM", text: "Learn the greeting gesture to unlock the door." },
+                    { speaker: "NARRATOR", text: "The door opens. An NPC waves back at you." },
+                    { speaker: "NPC", text: "Hello, Signer. Welcome to our silent world." },
+                    { speaker: "SYSTEM", text: "+3 FRAGMENTS OBTAINED" }
+                ],
+                fragments: 3
+            },
+            {
+                name: "Stage 2: Gratitude",
+                word: "THANK YOU",
+                gesture: "thanks",
+                hint: "THANK YOU\n\nTouch your chin\nthen move hand forward",
+                scene: "city-npc",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "NPCs try to guide you forward but struggle to communicate." },
+                    { speaker: "SYSTEM", text: "Learn the thank you gesture to show appreciation." },
+                    { speaker: "NPC", text: "..." },
+                    { speaker: "NARRATOR", text: "The NPCs smile warmly at your gratitude." },
+                    { speaker: "NPC", text: "Your kindness brings hope to us all." },
+                    { speaker: "SYSTEM", text: "+3 FRAGMENTS OBTAINED" }
+                ],
+                fragments: 3
+            },
+            {
+                name: "Stage 3: Asking Why",
+                word: "WHY",
+                gesture: "why",
+                hint: "WHY\n\nTouch your forehead\nthen pull hand down",
+                scene: "city-guardian",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "A mysterious guardian blocks your path." },
+                    { speaker: "SYSTEM", text: "Ask why this world fell silent." },
+                    { speaker: "GUARDIAN", text: "Because people stopped listening to each other." },
+                    { speaker: "NARRATOR", text: "The guardian fades into light." },
+                    { speaker: "SYSTEM", text: "+4 FRAGMENTS OBTAINED" }
+                ],
+                fragments: 4
+            },
+            {
+                name: "Stage 4: Offering Help",
+                word: "HELP",
+                gesture: "help",
+                hint: "HELP\n\nPlace fist on open palm\nLift both hands up together",
+                scene: "city-bridge",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "A broken bridge separates you from the city center." },
+                    { speaker: "SYSTEM", text: "Offer your help to rebuild connection." },
+                    { speaker: "NARRATOR", text: "NPCs join you, working together through gestures." },
+                    { speaker: "NPC", text: "Together, we can overcome any barrier." },
+                    { speaker: "SYSTEM", text: "+4 FRAGMENTS OBTAINED" }
+                ],
+                fragments: 4
+            },
+            {
+                name: "Stage 5: Sharing Love",
+                word: "LOVE",
+                gesture: "love",
+                hint: "LOVE\n\nCross both arms\nover your chest/heart",
+                scene: "city-tower",
+                dialogues: [
+                    { speaker: "NARRATOR", text: "The tower at the city's heart pulses with sealed energy." },
+                    { speaker: "SYSTEM", text: "Share love to restore what was lost." },
+                    { speaker: "NARRATOR", text: "Light floods the city. Sound returns in whispers, then waves." },
+                    { speaker: "NPC", text: "You reminded us what truly connects us all." },
+                    { speaker: "NARRATOR", text: "You have become the SIGNER who restored the world." },
+                    { speaker: "SYSTEM", text: "+5 FRAGMENTS OBTAINED" },
+                    { speaker: "SYSTEM", text: "GAME COMPLETE! WORLD RESTORED!" }
+                ],
+                fragments: 5
+            }
+        ];
+
+        let allLevels = [];
+        let stages = [];
+
+        // ========== MODE SELECTION ==========
+        function selectMode(mode) {
+            gameMode = mode;
+            
+            if (mode === 'letters') {
+                stages = letterStages;
+                allLevels = [];
+                stages.forEach(stage => {
+                    allLevels = allLevels.concat(stage.letters);
+                });
+                document.getElementById('letter-hud').style.display = 'block';
+                document.getElementById('gesture-hud').style.display = 'none';
+            } else {
+                stages = gestureStages;
+                document.getElementById('letter-hud').style.display = 'none';
+                document.getElementById('gesture-hud').style.display = 'block';
+            }
+            
+            enterTheWorld();
+        }
+
+        // ========== OPENING STORY ==========
+        const storyIds = ['t1', 't2', 't3', 't4', 't5'];
+        let storyStep = 0;
+
+        function playStory() {
+            if (storyStep < storyIds.length) {
+                const el = document.getElementById(storyIds[storyStep]);
+                el.style.opacity = 1;
+
+                setTimeout(() => {
+                    el.style.opacity = 0;
+                    storyStep++;
+                    
+                    if (storyStep < storyIds.length) {
+                        setTimeout(playStory, 1000);
+                    } else {
+                        setTimeout(showTitle, 1000);
+                    }
+                }, 3000);
+            }
+        }
+        
+        function showTitle() {
+            document.querySelector('.pixel-title').classList.add('show');
+            setTimeout(() => {
+                document.getElementById('mode-selection').classList.add('show');
+            }, 2000);
+        }
+        
+        window.onload = () => setTimeout(playStory, 500);
+
+        function enterTheWorld() {
+            document.getElementById('intro-screen').style.opacity = 0;
+            setTimeout(() => {
+                document.getElementById('intro-screen').style.display = 'none';
+                document.getElementById('hud').style.display = 'block';
+                
+                if (gameMode === 'letters') {
+                    updateLetterUI();
+                } else {
+                    updateGestureUI();
+                }
+                
+                initGameEngine();
+            }, 1500);
+        }
+
+        // ========== LETTER MODE UI ==========
+        function updateLetterUI() {
+            const data = allLevels[currentLevel];
+            document.getElementById('current-char').innerText = data.char;
+            document.getElementById('hint').innerText = data.hint;
+            document.getElementById('guide-img').src = `https://www.lifeprint.com/asl101/fingerspelling/abc-gifs/${data.img}.gif`;
+            document.getElementById('progress-bar').style.width = '0%';
+        }
+
+        // ========== GESTURE MODE UI ==========
+        function updateGestureUI() {
+            const stage = stages[currentStageIndex];
+            document.getElementById('word-display').innerText = stage.word;
+            document.getElementById('gesture-placeholder').innerText = stage.hint;
+            
+            const progressBar = document.getElementById('progress-bar-gesture');
+            if (!progressBar.style) {
+                const container = document.getElementById('progress-bar-container-gesture');
+                container.innerHTML = '<div id="progress-bar-gesture" style="width: 0%; height: 100%; background: #00f2ff; transition: width 0.1s linear; box-shadow: 0 0 10px #00f2ff;"></div>';
+            }
+            document.getElementById('progress-bar-gesture').style.width = '0%';
+        }
+
+        // ========== GESTURE RECOGNITION ==========
+        function checkLetterGesture(lm, char) {
+            const isOpen = (t, p) => lm[t].y < lm[p].y; 
+            const i = isOpen(8,6), m = isOpen(12,10), r = isOpen(16,14), p = isOpen(20,18);
+
+            if(char === 'A') return !i && !m && !r && !p && lm[4].y < lm[3].y;
+            if(char === 'B') return i && m && r && p && !isOpen(4,3); 
+            if(char === 'C') {
+                const d = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+                return d > 0.1 && d < 0.25;
+            }
+            if(char === 'D') return i && !m && !r && !p;
+            if(char === 'E') return !i && !m && !r && !p && lm[4].y > lm[10].y;
+            
+            if(char === 'F') return !i && m && r && p;
+            if(char === 'G') return i && !m && !r && !p && lm[4].x < lm[8].x;
+            if(char === 'H') return i && m && !r && !p;
+            if(char === 'I') return !i && !m && !r && p;
+            if(char === 'J') return !i && !m && !r && p;
+            
+            if(char === 'K') return i && m && !r && !p;
+            if(char === 'L') {
+                const indexUp = i && !m && !r && !p;
+                const thumbSide = Math.abs(lm[4].x - lm[5].x) > 0.08;
+                return indexUp && thumbSide;
+            }
+            if(char === 'M') return !i && !m && !r && !p;
+            if(char === 'N') return !i && !m && !r && !p;
+            if(char === 'O') {
+                const d = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
+                return d > 0.05 && d < 0.15;
+            }
+            
+            if(char === 'P') {
+                const twoDown = !isOpen(8,6) && isOpen(12,10);
+                return twoDown && !r && !p;
+            }
+            if(char === 'Q') return i && !m && !r && !p;
+            if(char === 'R') return i && m && !r && !p;
+            if(char === 'S') return !i && !m && !r && !p;
+            if(char === 'T') return !i && !m && !r && !p;
+            
+            if(char === 'U') return i && m && !r && !p;
+            if(char === 'V') return i && m && !r && !p;
+            if(char === 'W') return i && m && r && !p;
+            if(char === 'X') return i && !m && !r && !p;
+            if(char === 'Y') return !i && !m && !r && p && lm[4].y < lm[8].y;
+            if(char === 'Z') return i && !m && !r && !p;
+            
+            return false;
+        }
+
+        function checkWordGesture(lm, gestureType) {
+            const wristY = lm[0].y;
+            const indexTipY = lm[8].y;
+            const middleTipY = lm[12].y;
+            
+            if (gestureType === 'wave') {
+                const allFingersUp = indexTipY < wristY && middleTipY < wristY;
+                return allFingersUp;
+            }
+            
+            if (gestureType === 'thanks') {
+                const handNearFace = wristY < 0.5;
+                return handNearFace;
+            }
+            
+            if (gestureType === 'why') {
+                const handRaised = wristY < 0.6;
+                return handRaised;
+            }
+            
+            if (gestureType === 'help') {
+                const isOpen = (t, p) => lm[t].y < lm[p].y;
+                const fingersCurled = !isOpen(8,6) && !isOpen(12,10);
+                return fingersCurled;
+            }
+            
+            if (gestureType === 'love') {
+                const handAtCenter = Math.abs(lm[0].x - 0.5) < 0.2;
+                return handAtCenter;
+            }
+            
+            return false;
+        }
+
+        // ========== GAME ENGINE ==========
+        async function initGameEngine() {
+            const video = document.getElementById('input_video');
+            const canvas = document.getElementById('output_canvas');
+            const ctx = canvas.getContext('2d');
+            const container = document.getElementById('video-container');
+
+            const hands = new Hands({ 
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` 
+            });
+            hands.setOptions({ 
+                maxNumHands: 1, 
+                modelComplexity: 1, 
+                minDetectionConfidence: 0.6 
+            });
+
+            hands.onResults((results) => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                ctx.save();
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
+
+                if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                    const lm = results.multiHandLandmarks[0];
+                    drawConnectors(ctx, lm, HAND_CONNECTIONS, {color: '#00f2ff', lineWidth: 2});
+
+                    if (isTransitioning) {
+                        ctx.restore();
+                        return;
+                    }
+
+                    let gestureMatch = false;
+                    let progressBarId;
+
+                    if (gameMode === 'letters' && currentLevel < allLevels.length) {
+                        gestureMatch = checkLetterGesture(lm, allLevels[currentLevel].char);
+                        progressBarId = 'progress-bar';
+                    } else if (gameMode === 'gestures' && currentStageIndex < stages.length) {
+                        gestureMatch = checkWordGesture(lm, stages[currentStageIndex].gesture);
+                        progressBarId = 'progress-bar-gesture';
+                    }
+
+                    if (gestureMatch) {
+                        holdTimer++;
+                        const pBar = document.getElementById(progressBarId);
+                        if (pBar) {
+                            pBar.style.width = `${(holdTimer / REQUIRED_HOLD) * 100}%`;
+                        }
+
+                        if (holdTimer >= REQUIRED_HOLD) {
+                            isTransitioning = true;
+                            holdTimer = 0;
+                            triggerSuccess(container);
+                        }
+                    } else {
+                        holdTimer = Math.max(0, holdTimer - 2);
+                        const pBar = document.getElementById(progressBarId);
+                        if (pBar) {
+                            pBar.style.width = `${(holdTimer / REQUIRED_HOLD) * 100}%`;
+                        }
+                    }
+                }
+                ctx.restore();
+            });
+
+            const camera = new Camera(video, {
+                onFrame: async () => { await hands.send({image: video}); },
+                width: 1280, height: 720
+            });
+            camera.start();
+        }
+
+        // ========== SUCCESS & PROGRESSION ==========
+        function triggerSuccess(container) {
+            container.classList.add('awakened');
+            setTimeout(() => {
+                if (gameMode === 'letters') {
+                    nextLetter();
+                } else {
+                    showCutscene(currentStageIndex);
+                }
+                container.classList.remove('awakened');
+            }, 1500);
+        }
+
+        function nextLetter() {
+            currentLevel++;
+            
+            let completedLetters = 0;
+            for (let i = 0; i <= currentStageIndex; i++) {
+                completedLetters += stages[i].letters.length;
+            }
+            
+            if (currentLevel === completedLetters && currentStageIndex < stages.length) {
+                showCutscene(currentStageIndex);
+            } else if (currentLevel < allLevels.length) {
+                updateLetterUI();
+                isTransitioning = false;
+            } else {
+                gameComplete();
+            }
+        }
+
+        // ========== CUTSCENE SYSTEM ==========
+        function showCutscene(stageIndex) {
+            const stage = stages[stageIndex];
+            
+            document.getElementById('hud').style.display = 'none';
+            
+            const sceneElement = document.getElementById('pixel-scene');
+            sceneElement.className = 'pixel-scene scene-city';
+            sceneElement.innerHTML = '';
+            
+            if (stage.scene === 'city-door') {
+                sceneElement.innerHTML = '<div class="pixel-door"></div>';
+            } else if (stage.scene === 'city-npc') {
+                sceneElement.innerHTML = `
+                    <div class="pixel-npc">
+                        <div class="npc-eyes"></div>
+                        <div class="npc-arm left"></div>
+                        <div class="npc-arm right"></div>
+                        <div class="npc-legs"></div>
+                    </div>
+                `;
+            } else if (stage.scene === 'city-guardian') {
+                sceneElement.innerHTML = '<div class="pixel-guardian"></div>';
+            } else if (stage.scene === 'city-bridge') {
+                sceneElement.innerHTML = '<div class="pixel-bridge"></div>';
+            } else if (stage.scene === 'city-tower') {
+                sceneElement.innerHTML = '<div class="pixel-tower"></div>';
+            }
+            
+            currentDialogues = stage.dialogues;
+            dialogueIndex = 0;
+            
+            const cutscene = document.getElementById('cutscene-screen');
+            cutscene.style.display = 'block';
+            setTimeout(() => {
+                cutscene.style.opacity = 1;
+                displayDialogue();
+            }, 100);
+        }
+
+        function displayDialogue() {
+            if (dialogueIndex < currentDialogues.length) {
+                const dialogue = currentDialogues[dialogueIndex];
+                document.getElementById('speaker-name').innerText = dialogue.speaker;
+                document.getElementById('dialogue-text').innerText = dialogue.text;
+            }
+        }
+
+        function advanceDialogue() {
+            dialogueIndex++;
+            
+            if (dialogueIndex < currentDialogues.length) {
+                displayDialogue();
+            } else {
+                const stage = stages[currentStageIndex];
+                totalFragments += stage.fragments;
+                document.getElementById('fragment-count').innerText = totalFragments;
+                
+                const cutscene = document.getElementById('cutscene-screen');
+                cutscene.style.opacity = 0;
+                
+                setTimeout(() => {
+                    cutscene.style.display = 'none';
+                    currentStageIndex++;
+                    
+                    if (gameMode === 'letters' && currentLevel < allLevels.length) {
+                        document.getElementById('hud').style.display = 'block';
+                        updateLetterUI();
+                        isTransitioning = false;
+                    } else if (gameMode === 'gestures' && currentStageIndex < stages.length) {
+                        document.getElementById('hud').style.display = 'block';
+                        updateGestureUI();
+                        isTransitioning = false;
+                    } else {
+                        gameComplete();
+                    }
+                }, 300);
+            }
+        }
+
+        function gameComplete() {
+            document.getElementById('video-container').style.filter = "none";
+        }
+
+    </script>
+</body>
+</html>
