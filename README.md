@@ -1,2 +1,3 @@
 # ASL-Learning-Game
-learn asl letters and signs via interesting games. Camera required.
+Learn asl letters and signs via interesting games. Camera required.
+https://jiafenglee4-star.github.io/ASL-Learning-Game/
