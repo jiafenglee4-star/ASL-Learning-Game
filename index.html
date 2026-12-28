@@ -1,1198 +1,740 @@
 <!DOCTYPE html>
+<!--
+  Signer: learn ASL fingerspelling and five signs through three stories.
+  Hand tracking: MediaPipe Hands (Apache 2.0). Everything runs in the browser; no video leaves the computer.
+  The handshape model was trained on hand positions from two MIT-licensed projects:
+  github.com/AkramOM606/American-Sign-Language-Detection (Copyright 2024 Akram Adrane, Othmane Daoudi, Yassir Hakkou)
+  github.com/Pro1943/Ml-API, which draws on the Kaggle sets ayuraj/asl-dataset and madhavanair/american-sign-language-dataset.
+-->
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Signer: The Silent World - Complete Edition</title>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
-    
-    <style>
-        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
-        
-        :root { 
-            --pixel-cyan: #00f2ff; 
-            --pixel-dark: #1a1a2e;
-            --pixel-gold: #ffd700;
-            --text-white: #ffffff;
-            --text-gray: #aaaaaa;
-        }
-        
-        * { 
-            margin: 0; 
-            padding: 0; 
-            box-sizing: border-box;
-            image-rendering: pixelated;
-            image-rendering: -moz-crisp-edges;
-            image-rendering: crisp-edges;
-        }
-        
-        body, html { 
-            width: 100%; 
-            height: 100%; 
-            background: #000; 
-            overflow: hidden; 
-            font-family: 'Press Start 2P', monospace;
-            color: var(--text-white);
-        }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signer</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Federo&family=Sorts+Mill+Goudy&display=swap">
+<style>
+:root { --p: 0 }
+* { box-sizing: border-box; margin: 0; min-width: 0 }
+[hidden] { display: none !important }
+html, body { height: 100% }
+body { background: var(--bg); color: var(--ink); font-family: var(--text); font-size: 18px; line-height: 1.4; -webkit-font-smoothing: antialiased }
+button, input { font: inherit; color: inherit }
+button { cursor: pointer }
+:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px }
+main { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column }
+svg { display: block }
 
-        /* Video Container */
-        #video-container {
-            position: absolute; 
-            top: 0; 
-            left: 0; 
-            width: 100%; 
-            height: 100%; 
-            z-index: 1;
-            filter: grayscale(100%) brightness(0.4) contrast(1.3);
-            transition: filter 1.5s ease;
-        }
-        
-        #video-container.awakened { 
-            filter: grayscale(0%) brightness(1.1) contrast(1);
-        }
+/* One set of parts, four looks */
+body[data-theme=home] { --bg: #ffffff; --ink: #11104a; --focus: #11104a; --text: 'Archivo', sans-serif; --big: 'Archivo', sans-serif }
+body[data-theme=city] { --bg: #2a2160; --ink: #ffffff; --panel: #e67f83; --panel-ink: #211a52; --hot: #ffe08a; --hot-ink: #211a52; --dim: #43378a; --dim-ink: #e4defc; --focus: #ffffff; --text: 'Bricolage Grotesque', sans-serif; --big: 'Bricolage Grotesque', sans-serif; --r: 6px }
+body[data-theme=cafe] { --bg: #ffffff; --ink: #11104a; --panel: #08734a; --panel-ink: #ffffff; --hot: #11104a; --hot-ink: #ffffff; --dim: #ffffff; --dim-ink: #6a6d8c; --focus: #e8432b; --text: 'Archivo', sans-serif; --big: 'Archivo', sans-serif; --r: 0px }
+body[data-theme=film] { --bg: #123243; --ink: #e3ede8; --panel: #123243; --panel-ink: #e3ede8; --hot: #f3bd62; --hot-ink: #123243; --dim: #123243; --dim-ink: #a9c6c7; --focus: #f3bd62; --text: 'Sorts Mill Goudy', serif; --big: 'Federo', sans-serif; --r: 20px; font-size: 21px }
+svg text { font-family: var(--big) }
 
-        canvas { 
-            position: absolute; 
-            top: 0; 
-            left: 0; 
-            width: 100%; 
-            height: 100%; 
-            z-index: 5; 
-            transform: scaleX(-1);
-        }
-        
-        video { display: none; }
+/* Start screen */
+#pick header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 18px 32px 20px }
+#pick h1 { font-size: clamp(56px, 9vw, 116px); line-height: .86; font-weight: 900; font-stretch: 125%; letter-spacing: -.055em; padding-bottom: .1em }
+#pick header > div { flex: 1 1 300px }
+#ask { font-size: 20px; font-weight: 600; max-width: 34em }
+#note { font-size: 16px; color: #a8210d; font-weight: 600 }
+#mini { width: 160px; height: 100px; background: #dde1ec }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px }
+.tools button { min-height: 44px; padding: 8px 16px; border: 2px solid #11104a; background: #ffffff; font-size: 16px; font-weight: 700 }
+#camera { background: #11104a; color: #ffffff }
+#doors { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 520px }
+.door { position: relative; z-index: 0; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; padding: 26px 28px; gap: 12px; --p: 0 }
+.door > div { position: absolute; inset: 0; z-index: -1 } .door > div svg { width: 100%; height: 100% }
+.door::after { content: ''; position: absolute; left: 0; bottom: 0; height: 14px; width: calc(var(--p) * 100%); background: currentColor }
+.door h2 { position: relative; font-size: clamp(30px, 3.4vw, 50px); line-height: .98; pointer-events: none }
+.door p { position: relative; max-width: 19em; font-size: 18px; line-height: 1.32; pointer-events: none }
+.door .go { position: static; border: 0; min-height: 48px; padding: 10px 20px; font-size: 19px; background: var(--c); color: var(--k) }
+.door .go::before { content: ''; position: absolute; inset: 0; z-index: 1 }
+.door .go span { position: relative }
+.door .re { position: relative; z-index: 2; min-height: 44px; background: none; border: 0; padding: 4px 0; text-decoration: underline; text-underline-offset: 4px; font-size: 16px }
+#p0 { background: #5a4a9c; color: #ffffff; --c: #ffe08a; --k: #211a52; font-family: 'Bricolage Grotesque', sans-serif } #p0 h2, #p0 .go { font-weight: 800; letter-spacing: -.025em }
+#p1 { background: #ffd21f; color: #11104a; --c: #11104a; --k: #ffffff } #p1 h2, #p1 .go { font-weight: 900; font-stretch: 115%; letter-spacing: -.035em } #p1 p { font-weight: 600 }
+#p2 { background: #123243; color: #e3ede8; --c: #e3ede8; --k: #123243; font-family: 'Sorts Mill Goudy', serif } #p2 h2, #p2 .go { font-family: 'Federo', sans-serif; font-weight: 400 } #p2 p { font-size: 21px }
 
-        /* Opening Screen */
-        #intro-screen {
-            position: absolute; 
-            width: 100%; 
-            height: 100%; 
-            z-index: 1000;
-            background: #000;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            transition: opacity 1.5s;
-        }
+/* Top bar in a story */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 10px 28px; min-height: 60px }
+.bar .home { background: none; border: 0; min-height: 44px; padding: 0; font: 800 26px var(--big); letter-spacing: -.03em } [data-theme=film] .bar .home { font-weight: 400; letter-spacing: 0 }
+.bar p { flex: 1; font-size: .92em } .bar .left { min-height: 44px; border: 0; background: none; padding: 0 4px; font-size: .88em; text-decoration: underline; text-underline-offset: 4px } .bar .left[aria-pressed=true]::before { content: '✓ ' }
 
-        .pixel-title {
-            font-size: 3.5rem;
-            color: var(--pixel-cyan);
-            text-align: center;
-            text-shadow: 4px 4px 0px #000, 0 0 20px var(--pixel-cyan);
-            animation: pixelGlow 2s ease-in-out infinite;
-            position: absolute;
-            top: 35%;
-            left: 50%;
-            transform: translateX(-50%);
-            opacity: 0;
-            transition: opacity 2s;
-        }
-        
-        .pixel-title.show {
-            opacity: 1;
-        }
+/* Story scenes */
+#scene { position: relative; cursor: pointer }
+#pic { position: absolute; inset: 0 } #pic svg { width: 100%; height: 100% }
+#cap { position: relative; margin-top: auto; padding: 26px clamp(24px, 6vw, 88px) 34px; min-height: 220px; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px 40px; background: var(--bg); color: var(--ink) }
+#text { flex: 1 1 420px; max-width: 34em; padding-bottom: 60px; font-size: clamp(21px, 2.1vw, 28px); line-height: 1.34; align-self: flex-start; text-wrap: pretty } [data-theme=cafe] #text { font-weight: 650 } [data-theme=film] #text { font-size: clamp(24px, 2.4vw, 32px) }
+.btn { min-height: 52px; padding: 12px 26px; border: 0; border-radius: var(--r); background: var(--hot); color: var(--hot-ink); font: 700 20px var(--big) } [data-theme=film] .btn { font-weight: 400; border-radius: 6px } .btn.alt { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink) }
+#extra { display: flex; flex-wrap: wrap; gap: 12px; align-items: center } #extra:empty { display: none } #extra form { display: flex; gap: 10px } #extra label { width: 100%; font-size: 16px }
+#nm { width: 9em; min-height: 52px; padding: 8px 14px; border: 3px solid var(--ink); background: #ffffff; color: #11104a; font: 800 24px var(--big); text-transform: uppercase }
+#home2 { position: absolute; left: clamp(24px, 6vw, 88px); bottom: 34px; z-index: 2; min-height: 44px; border: 0; padding: 0; background: none; color: var(--ink); font: 700 20px var(--big) }
 
-        .story-text { 
-            font-size: 1.8rem;
-            color: var(--text-white);
-            text-align: center;
-            max-width: 800px;
-            line-height: 2.5;
-            opacity: 0;
-            transition: opacity 1.5s;
-            position: absolute;
-            padding: 20px;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            font-family: 'Times New Roman', serif;
-            font-style: italic;
-        }
+/* Signing */
+#goal { font: 800 clamp(24px, 2.6vw, 36px)/1.1 var(--big); letter-spacing: -.02em } [data-theme=film] #goal { font-weight: 400; letter-spacing: 0 }
+#board { flex: 1; display: grid; grid-template-columns: minmax(290px, 1fr) minmax(0, 2fr); gap: 20px; padding: 0 28px 18px; min-height: 420px }
+#guide { position: relative; overflow: hidden; background: var(--panel); color: var(--panel-ink); border-radius: var(--r); display: flex; flex-direction: column; padding: 18px 22px }
+#glyph { font: 800 92px/.9 var(--big) } #glyph.word { font-size: 44px; line-height: 1 } #how { position: relative; font-size: 1.05em; line-height: 1.28; font-weight: 600; margin-top: 8px; max-width: 17em; min-height: 3.9em } [data-theme=film] #how, [data-theme=film] #glyph { font-weight: 400 }
+#art { position: relative; flex: 1; width: 100%; min-height: 210px } #art svg { position: absolute; inset: 0; width: 100%; height: 100% }
+#hint { position: relative; align-self: flex-start; min-height: 48px; padding: 8px 18px; border: 2px solid currentColor; background: none; border-radius: var(--r); font-weight: 700 } [data-theme=film] #hint { border-radius: 6px }
+#stage { position: relative; overflow: hidden; background: #a49bd0; border-radius: var(--r) } [data-theme=cafe] #stage { background: #dde1ec } [data-theme=film] #stage { background: #234c5e }
+#cam { position: absolute; inset: 0; width: 100%; height: 100% }
+#stage::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--p) * 100%); background: var(--hot); opacity: .3; pointer-events: none } body.cam-on #stage::after { display: none }
+#low { position: absolute; left: 18px; right: 18px; bottom: 18px; z-index: 1; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px }
+#status { background: var(--hot); color: var(--hot-ink); padding: 12px 18px; border-radius: var(--r); font-size: 1.12em; font-weight: 700; line-height: 1.25; max-width: 27em } [data-theme=film] #status { background: #0c2330; color: #f4f6ee; font-weight: 400; border-radius: 6px } .won #status { font-size: 1.7em }
+#hold { min-height: 56px; padding: 10px 24px; border: 0; border-radius: var(--r); background: #ffffff; color: #11104a; font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none } [data-theme=film] #hold { border-radius: 6px }
+[data-theme=city] .won #guide { background: #ffb27a }
+#strip { display: flex; padding: 0 28px 18px; gap: 5px } #strip.none { display: none }
+#strip span { display: flex; align-items: center; justify-content: center; border-radius: 3px; font: 700 18px var(--big); background: var(--dim); color: var(--dim-ink) }
+.abc span { flex: 1; height: 42px } #strip .has { background: #ffe08a; color: #211a52 } #strip .now { background: #e67f83; color: #211a52 }
+.slots { justify-content: center } .slots span { width: 64px; height: 68px; font-size: 38px !important } .slots i { width: 26px }
+[data-theme=cafe] #board { gap: 0; padding: 0 } [data-theme=cafe] #strip { padding: 0 20px } [data-theme=cafe] #strip span { border-radius: 0; height: 58px; font-weight: 500; font-size: 22px } [data-theme=cafe] #strip .has { background: none; color: #11104a; font-weight: 900 } [data-theme=cafe] #strip .now { background: #11104a; color: #ffffff; font-weight: 900 }
+[data-theme=cafe] #glyph { font-weight: 900; font-stretch: 115% }
+[data-theme=film] #board { grid-template-columns: minmax(0, 2fr) minmax(290px, 1fr) } [data-theme=film] #guide { order: 2; border: 1px solid #7fa3ad; outline: 1px solid #7fa3ad; outline-offset: -9px; border-radius: 0; align-items: center; text-align: center } [data-theme=film] #hint { align-self: center }
+[data-theme=film] #strip span { font-weight: 400; background: none; border-bottom: 2px solid #4d7886; border-radius: 0 } [data-theme=film] #strip .has { color: #f3bd62; border-color: #f3bd62 } [data-theme=film] #strip .now { background: #e3ede8; color: #123243 } #strip .burnt { background: #0c2330 !important; color: #a9c6c7 !important }
 
-        /* Mode Selection Menu */
-        #mode-selection {
-            position: absolute;
-            top: 55%;
-            left: 50%;
-            transform: translateX(-50%);
-            display: none;
-            opacity: 0;
-            transition: opacity 1s;
-            gap: 40px;
-            flex-direction: column;
-            align-items: center;
-        }
+/* Practice */
+#keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; padding: 12px 28px 32px } #keys button { min-height: 92px; border: 0; background: #e9ecf6; font: 900 40px var(--big) } #keys .has { background: #ffd21f } #keys .w { grid-column: span 2; font-size: 24px }
+#practice h2 { padding: 8px 28px; font-size: 40px; font-weight: 900; letter-spacing: -.03em }
 
-        #mode-selection.show {
-            display: flex;
-            opacity: 1;
-        }
+/* Movement in the demonstrations */
+.wave { transform-origin: 330px 235px; animation: wave 1s ease-in-out infinite alternate } @keyframes wave { from { transform: rotate(-20deg) } to { transform: rotate(20deg) } }
+.thanks { transform-origin: 205px 230px; animation: thanks 2.2s ease-in-out infinite } @keyframes thanks { 0%, 25% { transform: none } 65%, 100% { transform: translate(24px, 74px) scale(1.18) } }
+.why1 { animation: why1 2.6s infinite } .why2 { animation: why2 2.6s infinite } @keyframes why1 { 0%, 38% { opacity: 1 } 46%, 100% { opacity: .12 } } @keyframes why2 { 0%, 38% { opacity: .12 } 46%, 100% { opacity: 1 } }
+.lift { animation: lift 1.8s ease-in-out infinite } @keyframes lift { 0%, 20% { transform: translateY(24px) } 70%, 100% { transform: translateY(-46px) } }
+.mvJ { animation: mj 2.4s ease-in-out infinite } @keyframes mj { 0%, 25% { transform: none } 55% { transform: translate(0, 46px) } 80%, 100% { transform: translate(-26px, 34px) } }
+.mvZ { animation: mz 2.6s ease-in-out infinite } @keyframes mz { 0%, 15% { transform: translate(-22px, 0) } 38% { transform: translate(22px, 0) } 62% { transform: translate(-22px, 40px) } 85%, 100% { transform: translate(22px, 40px) } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important } }
 
-        .mode-btn {
-            color: var(--text-gray);
-            font-size: 0.9rem;
-            cursor: pointer;
-            padding: 20px 40px;
-            border: 3px solid var(--text-gray);
-            background: transparent;
-            transition: all 0.3s;
-            min-width: 300px;
-            text-align: center;
-        }
-
-        .mode-btn:hover {
-            color: var(--pixel-cyan);
-            border-color: var(--pixel-cyan);
-            box-shadow: 0 0 20px var(--pixel-cyan);
-            transform: scale(1.05);
-        }
-
-        .mode-description {
-            font-size: 0.5rem;
-            color: var(--text-gray);
-            margin-top: 8px;
-            line-height: 1.5;
-        }
-
-        /* Pixel Scene Container */
-        #cutscene-screen {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            z-index: 900;
-            background: #000;
-            display: none;
-            opacity: 0;
-            transition: opacity 0.5s;
-        }
-
-        .pixel-scene {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: calc(100% - 180px);
-            background-size: cover;
-            background-position: center;
-            image-rendering: pixelated;
-        }
-
-        /* Dialogue Box */
-        .dialogue-box {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            height: 180px;
-            background: #000;
-            border-top: 4px solid var(--text-white);
-            padding: 20px 30px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-
-        .speaker-name {
-            font-size: 1rem;
-            color: var(--pixel-cyan);
-            margin-bottom: 10px;
-        }
-
-        .dialogue-text {
-            font-size: 0.85rem;
-            color: var(--text-white);
-            line-height: 1.9;
-            flex-grow: 1;
-        }
-
-        .continue-indicator {
-            text-align: right;
-            font-size: 0.7rem;
-            color: var(--text-gray);
-            animation: blink 1s ease-in-out infinite;
-        }
-
-        /* Fragment Counter */
-        #fragment-counter {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            z-index: 50;
-            background: rgba(0,0,0,0.9);
-            padding: 15px 20px;
-            border: 3px solid var(--pixel-gold);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .pixel-star {
-            width: 24px;
-            height: 24px;
-            color: var(--pixel-gold);
-            font-size: 1.5rem;
-        }
-
-        #fragment-count {
-            font-size: 1rem;
-            color: var(--pixel-gold);
-        }
-
-        /* Game HUD */
-        #hud {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            z-index: 10;
-            pointer-events: none;
-            display: none;
-        }
-
-        .target-box {
-            position: absolute;
-            top: 5%;
-            left: 50%;
-            transform: translateX(-50%);
-            text-align: center;
-            background: rgba(0,0,0,0.95);
-            padding: 20px 50px;
-            border: 4px solid var(--pixel-cyan);
-        }
-
-        .hud-label {
-            font-size: 0.5rem;
-            color: var(--text-gray);
-            margin-bottom: 10px;
-        }
-
-        #current-char {
-            font-size: 4rem;
-            color: var(--pixel-cyan);
-            margin: 10px 0;
-            text-shadow: 4px 4px 0px #000;
-        }
-
-        #guide-img {
-            width: 120px;
-            height: 120px;
-            margin: 10px auto;
-            display: block;
-            border: 3px solid var(--pixel-cyan);
-            background: rgba(0,242,255,0.1);
-        }
-
-        #progress-bar-container {
-            width: 100%;
-            height: 8px;
-            background: #333;
-            margin-top: 15px;
-            border: 2px solid var(--text-gray);
-        }
-
-        #progress-bar {
-            width: 0%;
-            height: 100%;
-            background: var(--pixel-cyan);
-            transition: width 0.1s linear;
-            box-shadow: 0 0 10px var(--pixel-cyan);
-        }
-
-        #hint {
-            color: var(--text-gray);
-            font-size: 0.6rem;
-            margin-top: 10px;
-        }
-
-        /* Gesture Mode Specific */
-        .word-display {
-            font-size: 2.5rem;
-            color: var(--pixel-cyan);
-            margin: 10px 0;
-            text-shadow: 4px 4px 0px #000;
-            letter-spacing: 8px;
-        }
-
-        .gesture-demo {
-            width: 250px;
-            height: 250px;
-            margin: 15px auto;
-            border: 4px solid var(--pixel-cyan);
-            background: #000;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            overflow: hidden;
-        }
-
-        .gesture-placeholder {
-            width: 200px;
-            height: 200px;
-            background: #222;
-            border: 2px dashed var(--text-gray);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.6rem;
-            color: var(--text-gray);
-            text-align: center;
-            padding: 20px;
-            line-height: 1.5;
-        }
-
-        /* Pixel Art Scenes - Black & White */
-        .scene-city {
-            background: linear-gradient(180deg, #333 0%, #222 50%, #111 100%);
-            position: relative;
-        }
-
-        .scene-city::before {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            height: 30%;
-            background: repeating-linear-gradient(
-                90deg,
-                #555 0px,
-                #555 10px,
-                #666 10px,
-                #666 20px
-            );
-        }
-
-        .pixel-door {
-            position: absolute;
-            bottom: 30%;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 100px;
-            height: 140px;
-            background: linear-gradient(180deg, #444 0%, #222 100%);
-            border: 4px solid #000;
-            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
-        }
-
-        .pixel-npc {
-            position: absolute;
-            bottom: 30%;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 120px;
-            height: 180px;
-            animation: npcFloat 2s ease-in-out infinite;
-        }
-
-        .pixel-npc::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 30px;
-            width: 60px;
-            height: 60px;
-            background: #ccc;
-            border: 4px solid #000;
-        }
-
-        .pixel-npc::after {
-            content: '';
-            position: absolute;
-            top: 60px;
-            left: 15px;
-            width: 90px;
-            height: 70px;
-            background: #888;
-            border: 4px solid #000;
-        }
-
-        .npc-eyes {
-            position: absolute;
-            top: 22px;
-            left: 42px;
-            width: 36px;
-            height: 12px;
-        }
-
-        .npc-eyes::before,
-        .npc-eyes::after {
-            content: '';
-            position: absolute;
-            width: 10px;
-            height: 10px;
-            background: #000;
-        }
-
-        .npc-eyes::before { left: 0; }
-        .npc-eyes::after { right: 0; }
-
-        .npc-legs {
-            position: absolute;
-            bottom: 0;
-            left: 20px;
-            width: 80px;
-            height: 50px;
-        }
-
-        .npc-legs::before,
-        .npc-legs::after {
-            content: '';
-            position: absolute;
-            width: 28px;
-            height: 50px;
-            background: #444;
-            border: 4px solid #000;
-        }
-
-        .npc-legs::before { left: 0; }
-        .npc-legs::after { right: 0; }
-
-        .npc-arm {
-            position: absolute;
-            top: 75px;
-            width: 22px;
-            height: 55px;
-            background: #aaa;
-            border: 4px solid #000;
-        }
-
-        .npc-arm.left {
-            left: -8px;
-            transform: rotate(-20deg);
-        }
-
-        .npc-arm.right {
-            right: -8px;
-            transform: rotate(20deg);
-        }
-
-        .pixel-guardian {
-            position: absolute;
-            bottom: 30%;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 80px;
-            height: 100px;
-            background: linear-gradient(135deg, #666 0%, #333 100%);
-            clip-path: polygon(50% 0%, 100% 38%, 82% 100%, 18% 100%, 0% 38%);
-            animation: guardianPulse 1.5s ease-in-out infinite;
-        }
-
-        .pixel-bridge {
-            position: absolute;
-            bottom: 35%;
-            left: 10%;
-            width: 80%;
-            height: 20px;
-            background: repeating-linear-gradient(
-                90deg,
-                #555 0px,
-                #555 30px,
-                #777 30px,
-                #777 60px
-            );
-            animation: bridgeBuild 2s ease-in-out;
-        }
-
-        .pixel-tower {
-            position: absolute;
-            bottom: 30%;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 80px;
-            height: 200px;
-            background: linear-gradient(180deg, #fff 0%, #bbb 100%);
-            clip-path: polygon(30% 0%, 70% 0%, 100% 100%, 0% 100%);
-            box-shadow: 0 0 50px #fff;
-            animation: towerGlow 2s ease-in-out infinite;
-        }
-
-        /* Animations */
-        @keyframes pixelGlow {
-            0%, 100% { text-shadow: 4px 4px 0px #000, 0 0 20px var(--pixel-cyan); }
-            50% { text-shadow: 4px 4px 0px #000, 0 0 40px var(--pixel-cyan); }
-        }
-
-        @keyframes blink {
-            0%, 50%, 100% { opacity: 1; }
-            25%, 75% { opacity: 0.3; }
-        }
-
-        @keyframes npcFloat {
-            0%, 100% { transform: translateX(-50%) translateY(0); }
-            50% { transform: translateX(-50%) translateY(-10px); }
-        }
-
-        @keyframes guardianPulse {
-            0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.8; }
-            50% { transform: translateX(-50%) scale(1.1); opacity: 1; }
-        }
-
-        @keyframes bridgeBuild {
-            0% { width: 0%; }
-            100% { width: 80%; }
-        }
-
-        @keyframes towerGlow {
-            0%, 100% { box-shadow: 0 0 30px #fff; }
-            50% { box-shadow: 0 0 60px #fff; }
-        }
-
-    </style>
+@media (max-width: 760px) {
+  #pick header { padding: 14px 18px } #doors { grid-template-columns: 1fr } .door { min-height: 300px; padding: 20px } .door > div { left: 56% } .door p { max-width: 52% } .door h2 { max-width: 62% }
+  .bar { padding: 6px 16px } #board, [data-theme=film] #board { grid-template-columns: 1fr; grid-template-rows: 218px minmax(340px, 1fr); gap: 10px; padding: 0 12px 10px } [data-theme=film] #guide { order: 0; text-align: left; align-items: flex-start }
+  #guide { padding: 12px 16px } #glyph { font-size: 60px } #glyph.word { font-size: 30px } #how { max-width: 48%; font-size: 16px } #art { position: absolute; right: 0; top: 0; bottom: 0; width: 50%; min-height: 0 }
+  #strip { padding: 0 12px 10px; gap: 3px } .abc { flex-wrap: wrap } .abc span { flex: 1 0 7%; height: 26px !important; font-size: 14px !important } .slots span { width: 40px; height: 48px; font-size: 26px !important }
+  #cap { min-height: 270px; padding: 20px 20px 24px } #home2 { left: 20px; bottom: 28px } #next { margin-left: auto } #pic { position: relative; inset: auto; margin-top: auto; aspect-ratio: 8 / 5 } #cap { margin-top: 0; margin-bottom: auto; flex: 0 0 auto }
+}
+</style>
 </head>
-<body>
+<body data-theme="home">
+<main id="pick">
+  <header><h1>Signer</h1><div><p id="ask" aria-live="polite"></p><p id="note" role="status"></p><div class="tools"><button id="camera">Turn on the camera</button><button id="prac">Practice letters</button><button class="left" aria-pressed="false">I sign left-handed</button></div></div><canvas id="mini" hidden aria-label="Your camera"></canvas></header>
+  <div id="doors">
+    <section class="door" id="p0"><div id="h0"></div><h2>The Window Across</h2><p>The power is out. Someone across the courtyard keeps signing the same eight letters at you.</p><button class="go"><span id="go0">Start</span></button><button class="re" id="re0" hidden>Start over</button></section>
+    <section class="door" id="p1"><div id="h1"></div><h2>First Day</h2><p>You told a Deaf cafe owner that you “know some sign.” You know one sign.</p><button class="go"><span id="go1">Start</span></button><button class="re" id="re1" hidden>Start over</button></section>
+    <section class="door" id="p2"><div id="h2"></div><h2>The Missing Cards</h2><p>A lost silent film with every title card cut out. The actress is spelling something with her hand.</p><button class="go"><span id="go2">Start</span></button><button class="re" id="re2" hidden>Start over</button></section>
+  </div>
+</main>
+<main id="scene" hidden><div id="pic"></div><button id="home2" class="home">Signer</button><div id="cap"><p id="text" aria-live="polite"></p><div id="extra"></div><button id="next" class="btn">Continue</button></div></main>
+<main id="play" hidden>
+  <div class="bar"><button class="home">Signer</button><p><span id="story"></span>. <span id="chapter"></span></p><button class="left" aria-pressed="false">Left-handed</button></div>
+  <h2 id="goal" style="padding: 0 28px 14px"></h2>
+  <div id="board"><div id="guide"><h1 id="glyph"></h1><p id="how"></p><button id="hint" hidden>Show me</button><div id="art"></div></div>
+  <div id="stage"><canvas id="cam" aria-label="Your camera, mirrored"></canvas><div id="low"><p id="status" role="status"></p><button id="hold" hidden>Hold while you sign</button></div></div></div>
+  <div id="strip" role="group"></div>
+</main>
+<main id="practice" hidden><div class="bar"><button class="home">Signer</button><p></p><button class="left" aria-pressed="false">Left-handed</button></div><h2>Pick anything to practice</h2><div id="keys"></div></main>
+<script>
+// Draws a hand from 21 real landmark points, so every handshape on screen is one a camera actually saw.
+const HAND_PTS = {"A":[0,0,0,26,-13,-8,36,-50,-7,31,-79,-6,26,-97,-2,18,-69,0,8,-87,-14,9,-66,-20,12,-55,-22,0,-62,1,-9,-80,-16,-2,-53,-19,3,-46,-16,-14,-55,-1,-23,-68,-18,-13,-43,-13,-8,-37,-5,-28,-47,-3,-33,-56,-13,-25,-38,-9,-20,-33,-4],"B":[0,0,0,12,-11,-9,17,-30,-12,4,-45,-14,-8,-52,-16,15,-50,-5,14,-71,-10,12,-83,-14,10,-94,-17,4,-52,-4,3,-74,-8,2,-88,-12,2,-100,-15,-6,-49,-5,-8,-69,-9,-8,-81,-13,-8,-91,-16,-14,-42,-7,-16,-58,-10,-16,-67,-12,-16,-76,-14],"C":[0,0,0,24,-13,14,37,-32,14,50,-43,10,61,-56,4,9,-57,20,21,-78,17,38,-82,13,51,-82,10,3,-57,6,16,-84,3,37,-89,-2,52,-85,-5,-1,-55,-8,11,-82,-11,33,-87,-12,49,-85,-12,0,-50,-21,12,-73,-24,30,-80,-23,43,-81,-22],"D":[0,0,0,16,-10,-9,28,-26,-14,23,-42,-18,7,-45,-23,13,-56,-3,10,-77,-8,7,-89,-12,4,-100,-15,1,-55,-3,-2,-74,-11,0,-60,-14,3,-50,-14,-9,-50,-4,-13,-67,-12,-9,-54,-11,-6,-42,-8,-19,-42,-6,-23,-58,-11,-18,-51,-10,-15,-41,-7],"E":[0,0,0,24,-6,-17,38,-35,-24,20,-54,-29,-7,-54,-32,20,-67,-9,18,-96,-24,23,-88,-33,23,-71,-35,0,-68,-6,-6,-100,-20,0,-89,-26,4,-71,-27,-17,-65,-6,-22,-96,-19,-15,-85,-22,-11,-67,-20,-33,-57,-7,-35,-80,-19,-27,-75,-20,-23,-60,-18],"F":[0,0,0,17,-9,-8,29,-27,-12,32,-45,-16,19,-53,-19,16,-52,-1,17,-66,-10,15,-63,-18,13,-56,-22,6,-53,-1,6,-76,-5,5,-89,-8,4,-100,-11,-3,-50,-4,-4,-70,-8,-5,-83,-10,-6,-94,-12,-12,-43,-8,-13,-59,-11,-13,-70,-12,-13,-80,-12],"G":[0,0,0,-6,-21,-17,-27,-35,-29,-60,-38,-39,-81,-40,-49,-11,-24,-27,-43,-35,-45,-69,-42,-60,-88,-47,-70,-11,-7,-25,-49,-9,-40,-57,-10,-48,-52,-14,-55,-13,7,-25,-47,4,-41,-51,1,-45,-46,-4,-45,-13,17,-26,-38,17,-38,-45,13,-40,-44,10,-40],"H":[0,0,0,-14,-17,-9,-33,-29,-8,-53,-27,-7,-66,-23,-4,-45,-37,5,-66,-39,3,-79,-38,1,-90,-37,-2,-47,-26,7,-69,-26,3,-84,-25,-1,-97,-24,-4,-44,-14,6,-57,-10,-4,-44,-9,-9,-34,-10,-10,-39,-3,5,-48,0,-5,-38,0,-9,-28,-2,-10],"I":[0,0,0,18,-12,-10,28,-38,-14,22,-58,-17,6,-67,-19,16,-56,-1,15,-76,-10,15,-62,-15,15,-51,-17,3,-57,0,2,-74,-12,3,-55,-18,4,-44,-19,-10,-55,-1,-10,-73,-12,-9,-53,-13,-8,-39,-10,-23,-51,-2,-26,-71,-8,-28,-82,-9,-30,-95,-8],"J":[0,0,0,15,-18,-8,15,-45,-11,-3,-62,-14,-20,-62,-15,-2,-64,-3,-15,-73,-14,-9,-57,-20,-2,-46,-22,-17,-57,-3,-29,-64,-18,-16,-44,-23,-7,-32,-22,-30,-47,-6,-42,-57,-20,-27,-40,-22,-15,-28,-19,-40,-36,-9,-54,-50,-17,-62,-60,-20,-71,-71,-21],"K":[0,0,0,12,-21,-7,13,-42,-5,6,-60,-4,3,-75,-2,9,-54,11,12,-74,9,13,-87,7,14,-98,6,-3,-51,12,-6,-75,9,-7,-89,6,-7,-100,5,-13,-44,10,-15,-58,0,-10,-44,-4,-10,-36,-3,-22,-36,8,-23,-46,0,-18,-36,-1,-17,-29,-1],"L":[0,0,0,22,-9,-10,37,-25,-14,53,-39,-18,68,-46,-22,19,-53,3,19,-74,1,18,-88,-3,17,-99,-6,7,-53,4,4,-76,-3,3,-66,-7,5,-54,-6,-5,-49,3,-7,-71,-5,-6,-59,-6,-4,-47,-3,-16,-43,2,-18,-60,-5,-17,-53,-5,-14,-43,-3],"M":[0,0,0,20,-15,-13,33,-47,-19,33,-66,-25,23,-78,-29,16,-83,-9,27,-93,-27,33,-73,-36,28,-52,-39,-6,-83,-10,6,-100,-29,17,-71,-35,15,-48,-33,-27,-75,-14,-15,-93,-36,-2,-63,-34,-3,-45,-27,-47,-60,-18,-30,-65,-38,-16,-45,-37,-14,-33,-32],"N":[0,0,0,23,-22,-8,28,-55,-11,15,-74,-14,1,-87,-14,7,-79,3,22,-97,-14,29,-75,-21,26,-61,-24,-11,-77,0,7,-100,-17,15,-71,-20,11,-60,-16,-25,-69,-6,-5,-77,-23,2,-51,-20,-6,-45,-13,-37,-58,-12,-16,-60,-22,-10,-44,-19,-20,-41,-15],"O":[0,0,0,21,-25,10,29,-48,11,38,-65,6,44,-82,1,-8,-67,19,1,-94,12,21,-96,3,36,-91,-1,-14,-66,8,-1,-99,0,23,-97,-8,38,-87,-11,-17,-62,-4,-2,-96,-12,22,-93,-14,35,-82,-13,-14,-58,-16,-1,-85,-20,17,-86,-19,29,-78,-16],"P":[0,0,0,-7,-6,-12,-22,-16,-18,-41,-16,-22,-56,-14,-27,-21,-43,-12,-42,-47,-21,-55,-41,-29,-67,-36,-34,-27,-42,-10,-55,-48,-18,-73,-48,-26,-87,-48,-32,-31,-36,-10,-56,-39,-21,-68,-38,-28,-76,-37,-32,-32,-29,-10,-51,-23,-20,-59,-15,-23,-65,-6,-24],"Q":[0,0,0,-12,15,-15,-31,32,-17,-41,50,-16,-45,65,-14,-54,8,-10,-65,35,-15,-70,53,-21,-74,67,-24,-53,5,-2,-56,33,-6,-47,44,-10,-40,48,-11,-50,6,5,-51,32,2,-42,38,-3,-35,39,-4,-46,9,12,-46,32,8,-40,36,7,-35,38,7],"R":[0,0,0,13,-15,-8,15,-35,-10,4,-48,-11,-9,-55,-12,9,-53,2,5,-71,-2,0,-83,-6,-6,-94,-8,-1,-52,2,0,-74,-4,0,-88,-8,-1,-100,-9,-12,-47,0,-15,-59,-12,-9,-46,-15,-6,-35,-12,-22,-39,-3,-23,-50,-12,-17,-41,-12,-13,-32,-8],"S":[0,0,0,21,-15,-18,40,-47,-27,24,-71,-33,-4,-72,-36,19,-79,-9,19,-98,-26,20,-74,-33,17,-66,-36,-4,-77,-7,-6,-92,-24,2,-63,-26,0,-62,-23,-23,-70,-8,-28,-80,-27,-16,-54,-21,-16,-52,-12,-43,-61,-11,-43,-69,-21,-33,-51,-14,-31,-49,-6],"T":[0,0,0,26,-18,-5,38,-47,-6,24,-70,-9,10,-79,-10,18,-71,-2,18,-98,-14,21,-85,-19,20,-70,-19,-1,-66,-5,-2,-90,-18,7,-65,-19,9,-51,-17,-18,-58,-9,-17,-78,-24,-6,-52,-19,-5,-39,-12,-36,-47,-13,-32,-65,-23,-22,-48,-17,-20,-38,-11],"U":[0,0,0,13,-11,-11,19,-30,-14,8,-42,-16,-7,-47,-18,9,-54,-4,7,-74,-7,5,-86,-10,2,-95,-11,-2,-53,-3,-4,-77,-7,-5,-90,-10,-6,-100,-11,-11,-47,-4,-17,-63,-14,-10,-51,-17,-6,-41,-16,-18,-39,-6,-20,-48,-15,-14,-40,-17,-10,-32,-16],"V":[0,0,0,13,-9,-9,18,-25,-13,7,-36,-16,-7,-40,-19,9,-52,-6,11,-73,-11,12,-85,-15,12,-96,-18,-4,-52,-6,-7,-75,-12,-8,-88,-16,-9,-100,-20,-14,-47,-8,-22,-63,-17,-16,-56,-21,-12,-48,-21,-22,-37,-10,-25,-49,-19,-20,-44,-21,-15,-37,-20],"W":[0,0,0,9,-10,-11,7,-30,-12,-7,-42,-12,-21,-50,-11,11,-50,-5,14,-71,-7,15,-84,-9,16,-96,-11,0,-50,-4,1,-74,-5,2,-88,-8,2,-100,-10,-10,-47,-3,-17,-67,-9,-20,-79,-16,-22,-90,-20,-18,-39,-4,-20,-52,-12,-16,-45,-14,-13,-37,-15],"X":[0,0,0,13,-13,-18,19,-38,-22,2,-55,-23,-13,-64,-23,14,-66,-6,14,-92,-19,4,-100,-25,-5,-99,-26,-2,-60,-2,-24,-72,-21,-22,-51,-26,-13,-39,-23,-15,-52,-1,-34,-54,-24,-25,-34,-26,-12,-27,-19,-24,-42,-1,-38,-43,-18,-29,-27,-19,-18,-21,-13],"Y":[0,0,0,20,-15,-12,34,-42,-16,41,-66,-19,52,-79,-18,10,-58,-7,6,-71,-17,9,-51,-20,10,-42,-19,-5,-56,-4,-8,-62,-15,-1,-41,-15,3,-39,-12,-17,-51,-3,-22,-61,-16,-14,-42,-13,-9,-34,-7,-29,-47,-4,-35,-67,-11,-40,-77,-11,-44,-90,-9],"Z":[0,0,0,6,-15,-8,2,-37,-10,-14,-47,-11,-29,-47,-11,-14,-53,-3,-27,-72,-11,-36,-80,-15,-45,-89,-18,-23,-45,-4,-34,-54,-14,-22,-40,-16,-15,-37,-16,-30,-34,-6,-39,-39,-18,-23,-27,-18,-15,-25,-14,-34,-22,-9,-40,-28,-17,-28,-20,-16,-21,-17,-13],"3":[0,0,0,16,-15,-8,28,-33,-11,38,-50,-15,46,-62,-18,8,-51,-3,11,-72,-10,12,-85,-14,12,-97,-16,-4,-49,-4,-12,-71,-14,-17,-85,-20,-21,-98,-23,-13,-41,-7,-19,-49,-21,-11,-36,-22,-5,-28,-19,-20,-31,-9,-23,-35,-21,-15,-26,-20,-9,-19,-17],"5":[0,0,0,18,-11,-10,31,-27,-15,43,-42,-18,54,-51,-22,13,-52,-5,16,-72,-8,17,-85,-13,17,-96,-16,0,-53,-4,-2,-75,-7,-3,-89,-11,-5,-100,-14,-11,-49,-4,-15,-69,-8,-17,-81,-13,-19,-91,-15,-20,-41,-6,-28,-54,-11,-34,-63,-13,-38,-72,-15],"1":[0,0,0,15,-11,-12,23,-36,-15,12,-57,-18,1,-71,-19,14,-54,-2,12,-74,-7,10,-88,-9,6,-100,-10,1,-51,-1,0,-69,-10,5,-49,-11,6,-42,-7,-10,-45,-1,-11,-58,-16,-4,-36,-13,-4,-31,-6,-23,-37,-3,-22,-47,-14,-15,-33,-11,-15,-28,-7]};
+const FINGERS = [[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
+// opts: x,y = wrist position; s = size in px (wrist to longest fingertip); flip = mirror; rot = degrees; arm = forearm length
+function handSVG(key, opts = {}) {
+  const { x = 0, y = 0, s = 200, flip = false, rot = 0, arm = .55, fill = 'var(--skin)', line = 'var(--skin-line)', sleeve = 'var(--sleeve)', over = '' } = opts;
+  const raw = HAND_PTS[key], p = [];
+  for (let i = 0; i < 63; i += 3) p.push([raw[i], raw[i + 1], raw[i + 2]]);
+  const d = (a, b) => Math.hypot(p[a][0] - p[b][0], p[a][1] - p[b][1]);
+  const pt = i => p[i][0] + ' ' + p[i][1];
+  const poly = ids => 'M' + ids.map(pt).join('L');
+  const W = [15, 14, 14, 13.5, 12];
+  const ext = f => f > 0 && d(FINGERS[f][3], 0) > d(FINGERS[f][1], 0) * 1.12;
+  const mid = f => FINGERS[f].reduce((t, i) => t + p[i][2], 0) / 4;
+  const st = (dd, c, w) => `<path d="${dd}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  const up = [(p[5][0] + p[17][0]) / 2, (p[5][1] + p[17][1]) / 2], n = Math.hypot(...up) || 1, u = [up[0] / n, up[1] / n];
+  const palm = poly([0, 1, 5, 9, 13, 17]) + 'Z';
+  const wr = `M${u[0] * 6} ${u[1] * 6}L${-u[0] * 22} ${-u[1] * 22}`;
+  let g = '';
+  if (arm) g += st(`M${-u[0] * 34} ${-u[1] * 34}L${-u[0] * (34 + arm * 100)} ${-u[1] * (34 + arm * 100)}`, sleeve, 38) + (over ? st(`M${-u[0] * 40} ${-u[1] * 40}L${-u[0] * (34 + arm * 100)} ${-u[1] * (34 + arm * 100)}`, over, 28).replace('"round"', '"butt"') : '');
+  const E = [1, 2, 3, 4].filter(ext).sort((a, b) => mid(b) - mid(a)), F = [0, 1, 2, 3, 4].filter(f => !ext(f)).sort((a, b) => mid(b) - mid(a));
+  E.forEach(f => g += st(poly(FINGERS[f]), line, W[f] + 3));
+  g += st(wr, line, 31) + st(palm, line, 17) + st(wr, fill, 28) + `<path d="${palm}" fill="${fill}" stroke="${fill}" stroke-width="14" stroke-linejoin="round"/>`;
+  E.forEach(f => { const [a, b, c, e] = FINGERS[f], m = [p[a][0] * .5 + p[b][0] * .5, p[a][1] * .5 + p[b][1] * .5]; g += st(`M${m[0]} ${m[1]}L${pt(b)}L${pt(c)}L${pt(e)}`, line, W[f] + 2.4) + st(poly(FINGERS[f]), fill, W[f]); });
+  if (over) g += E.map(f => st(poly(FINGERS[f].slice(1)), over, W[f] - 2)).join('') ;
+  if (key === 'S') F.push(...F.splice(F.indexOf(0), 1)); // thumb across the front
+  if (key === 'T') F.splice(0, 5, 4, 3, 2, 0, 1); // thumb between the first two fingers
+  F.forEach(f => g += st(poly(FINGERS[f]), line, W[f] + 2.8) + st(poly(FINGERS[f]), fill, W[f]));
+  return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${(flip ? -1 : 1) * s / 100} ${s / 100})">${g}</g>`;
+}
 
-    <!-- Opening Screen -->
-    <div id="intro-screen">
-        <div class="pixel-title">SIGNER</div>
-        <div id="t1" class="story-text">Sound vanished on a Tuesday.</div>
-        <div id="t2" class="story-text">It started as a whisper...<br>then silence.</div>
-        <div id="t3" class="story-text">Connection broke.<br>Cities became islands.</div>
-        <div id="t4" class="story-text">Until you found the spark<br>in your hands.</div>
-        <div id="t5" class="story-text">YOU ARE THE LAST SIGNER.</div>
-        
-        <!-- Mode Selection -->
-        <div id="mode-selection">
-            <button class="mode-btn" onclick="selectMode('letters')">
-                LEARN LETTERS
-                <div class="mode-description">Master the alphabet through fingerspelling</div>
-            </button>
-            <button class="mode-btn" onclick="selectMode('gestures')">
-                LEARN GESTURES
-                <div class="mode-description">Communicate with full word signs</div>
-            </button>
-        </div>
-    </div>
+// ---------- Reading handshapes ----------
+// A small neural net scores 22 handshapes. It was trained on about 160,000 labelled hands from two open datasets.
+// G/Q, U/H and K/P are the same handshape pointed in different directions, so the net groups them
+// and pointing direction tells them apart. J and Z are handshapes plus movement.
+const MODEL = {"cl":["A","B","C","D","E","F","GQ","UH","I","KP","L","M","N","O","R","S","T","V","W","X","Y","_"],"pairs":[[4,8],[4,12],[4,16],[4,20],[8,12],[12,16],[16,20],[4,6],[4,10],[4,14],[4,18],[4,5],[4,9],[4,13],[4,17],[8,5],[12,9],[16,13],[20,17],[8,0],[12,0],[16,0],[20,0],[4,7],[4,11],[7,11],[6,10]],"layers":[{"i":67,"o":64,"s":6.525987555505708e-05,"w":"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"},{"i":64,"o":48,"s":6.7785797000397e-05,"w":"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"},{"i":48,"o":22,"s":8.761510980548337e-05,"w":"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"}]};
+const NET = MODEL.layers.map(l => {
+  const bin = atob(l.w), n = bin.length / 2, w = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | bin.charCodeAt(2 * i + 1) << 8; if (v > 32767) v -= 65536; w[i] = v * l.s; }
+  return { i: l.i, o: l.o, w };
+});
+const hyp = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
-    <!-- Cutscene Screen -->
-    <div id="cutscene-screen" onclick="advanceDialogue()">
-        <div class="pixel-scene" id="pixel-scene"></div>
-        <div class="dialogue-box">
-            <div class="speaker-name" id="speaker-name">SYSTEM</div>
-            <div class="dialogue-text" id="dialogue-text"></div>
-            <div class="continue-indicator">▼ CLICK TO CONTINUE</div>
-        </div>
-    </div>
+// Palm coordinates: the same numbers come out however the hand is turned, scaled or mirrored.
+function canon(P) {
+  const o = P[0], q = P.map(p => [p[0] - o[0], p[1] - o[1]]);
+  const up = [0, 1].map(k => (q[5][k] + q[9][k] + q[13][k] + q[17][k]) / 4), n = Math.hypot(...up);
+  const s = Math.max(n, hyp(q[5], q[17]), 1e-4), u = up.map(v => v / Math.max(n, 1e-6)), v = [-u[1], u[0]];
+  const c = q.map(p => [p[0] * v[0] + p[1] * v[1], p[0] * u[0] + p[1] * u[1]]);
+  const sg = Math.sign(c[17][0] - c[5][0]) || 1;
+  return { c: c.map(p => [p[0] * sg / s, p[1] / s]), palm: s };
+}
+function scores(c) {
+  let x = []; for (let i = 1; i < 21; i++) x.push(c[i][0], c[i][1]);
+  for (const [i, j] of MODEL.pairs) x.push(hyp(c[i], c[j]));
+  x = x.map(v => Math.max(-4, Math.min(4, v)));
+  NET.forEach((l, k) => {
+    const y = new Array(l.o).fill(0);
+    for (let j = 0; j < l.o; j++) { let t = l.w[l.i * l.o + j]; for (let i = 0; i < l.i; i++) t += x[i] * l.w[i * l.o + j]; y[j] = k < NET.length - 1 ? Math.max(0, t) : t; }
+    x = y;
+  });
+  const m = Math.max(...x), e = x.map(v => Math.exp(v - m)), t = e.reduce((a, b) => a + b); return e.map(v => v / t);
+}
+const cls = l => MODEL.cl.findIndex(c => c !== '_' && c.includes(l === 'J' ? 'I' : l));
 
-    <!-- Game HUD -->
-    <div id="hud">
-        <!-- Letter Mode HUD -->
-        <div class="target-box" id="letter-hud">
-            <div class="hud-label">SIGNAL RESTORATION</div>
-            <div id="current-char">A</div>
-            <img id="guide-img" src="https://www.lifeprint.com/asl101/fingerspelling/abc-gifs/a.gif">
-            <div id="progress-bar-container">
-                <div id="progress-bar"></div>
-            </div>
-            <div id="hint">FIST, THUMB SIDE</div>
-        </div>
+// Everything the game needs to know about one hand. P is in frame-height units, so shapes are never stretched.
+function readHand(P) {
+  const { c, palm } = canon(P), O = [0, 0];
+  const ext = [hyp(c[4], c[17]) > hyp(c[2], c[17]) * 1.12 && hyp(c[4], c[5]) > .45,
+    ...[5, 9, 13, 17].map(b => hyp(c[b + 3], O) > hyp(c[b + 1], O) * 1.1)];
+  const d = [P[8][0] - P[5][0], P[8][1] - P[5][1]];
+  return { P, c, palm, ext, n: ext.slice(1).filter(Boolean).length, prob: scores(c),
+    point: Math.atan2(-d[1], Math.abs(d[0])) * 180 / Math.PI, // 90 = index points up, 0 = sideways, -90 = down
+    gap: hyp(c[8], c[12]), cross: c[8][0] - c[12][0],
+    mid: [(P[0][0] + P[9][0]) / 2, (P[0][1] + P[9][1]) / 2] };
+}
+// Extra checks that settle the look-alikes. Limits come from measuring the same datasets.
+const GATE = {
+  U: h => h.point > 45 && h.gap < .46 && h.cross < -.08, V: h => h.gap > .44 && h.point > 30,
+  R: h => h.cross > -.11 && h.point > 25, H: h => Math.abs(h.point) < 45, K: h => h.point > 32 && h.gap > .28, P: h => h.point <= 32,
+  G: h => h.point > -32 && h.point < 50, Q: h => h.point < -22, W: h => h.ext[3] && !h.ext[4], L: h => h.point > 25,
+  D: h => h.ext[1] && !h.ext[3], B: h => h.n === 4, Y: h => h.ext[4] && !h.ext[2], I: h => h.ext[4] && !h.ext[2]
+};
+function isLetter(h, prob, l) { const p = prob[cls(l)]; return p >= .22 && p >= Math.max(...prob) * .45 && (!GATE[l] || GATE[l](h)); }
+function bestGuess(h, prob) {
+  const k = prob.indexOf(Math.max(...prob)), c = MODEL.cl[k]; if (c === '_' || prob[k] < .55) return null;
+  if (c === 'GQ') return h.point < -27 ? 'Q' : 'G'; if (c === 'UH') return Math.abs(h.point) < 45 ? 'H' : 'U'; if (c === 'KP') return h.point < 32 ? 'P' : 'K';
+  return c;
+}
+// How many fingers are up, the ASL way: three is thumb, index and middle.
+function count(h) {
+  const [t, i, m, r, p] = h.ext; if (h.point < 30) return 0;
+  if (i && !m && !r && !p) return 1; if (i && m && !r && !p) return t && hyp(h.c[4], h.c[5]) > .62 ? 3 : 2;
+  return i && m && r && !p ? 'W' : 0;
+}
 
-        <!-- Gesture Mode HUD -->
-        <div class="target-box" id="gesture-hud" style="display: none;">
-            <div class="hud-label">LEARN THE GESTURE</div>
-            <div class="word-display" id="word-display">HELLO</div>
-            <div class="gesture-demo">
-                <div class="gesture-placeholder" id="gesture-placeholder">
-                    WAVE YOUR HAND<br><br>
-                    Raise your open hand<br>
-                    and move it side to side
-                </div>
-            </div>
-            <div id="progress-bar-container-gesture">
-                <div id="progress-bar-gesture"></div>
-            </div>
-            <div id="hint-gesture">WAVE YOUR HAND</div>
-        </div>
-        
-        <div id="fragment-counter">
-            <span class="pixel-star">★</span>
-            <span id="fragment-count">0</span>
-        </div>
-    </div>
+// ---------- Signs that move ----------
+// Each tracker is fed one reading at a time and returns progress from 0 to 1.
+const FACE = { x: .5, chin: .6, brow: .24 }; // where the on-screen face outline sits, as a share of the frame
+const reversals = (v, min) => { let dir = 0, last = v[0], n = 0; for (const x of v) { const s = x - last; if (Math.abs(s) >= min) { if (dir && Math.sign(s) !== dir) n++; dir = Math.sign(s); last = x; } else if (dir && Math.sign(s) === dir) last = x; } return n; };
+function tracker(name) {
+  let hist = [], phase = 0, t0 = 0, y0 = 0, s0 = 0, done = 0;
+  const keep = (t, ms) => { hist = hist.filter(h => t - h.t < ms); };
+  const near = (p, asp, y, dx, dy) => Math.abs(p[0] - FACE.x * asp) < dx && Math.abs(p[1] - y) < dy;
+  const T = {
+    J(hs, t) { // little finger up, then down and around
+      const h = hs[0]; if (!h) { keep(t, 700); return phase * .3; }
+      const shape = isLetter(h, h.prob, 'I'); if (shape && !hist.length) phase = 1; if (!hist.length && !shape) return 0;
+      hist.push({ t, p: h.P[20], s: h.palm, shape }); keep(t, 1700); if (!hist.some(k => k.shape)) { hist = []; phase = 0; return 0; }
+      const s = hist.reduce((a, k) => a + k.s, 0) / hist.length, x = hist.map(k => k.p[0]), y = hist.map(k => k.p[1]);
+      let drop = 0, top = y[0], side = 0; y.forEach((v, i) => { top = Math.min(top, v); if (v - top > drop) drop = v - top; side = Math.max(side, Math.abs(x[i] - x[0])); });
+      return .3 + .4 * Math.min(1, drop / (s * .5)) + .3 * Math.min(1, side / (s * .3));
+    },
+    Z(hs, t) { // index finger draws a zigzag
+      const h = hs[0]; if (!h) { keep(t, 700); return 0; }
+      if (!(h.ext[1] && !h.ext[3] && !h.ext[4])) { keep(t, 500); return hist.length ? .15 : 0; }
+      hist.push({ t, p: h.P[8], s: h.palm }); keep(t, 2200);
+      const s = hist.reduce((a, k) => a + k.s, 0) / hist.length, x = hist.map(k => k.p[0]), y = hist.map(k => k.p[1]);
+      const down = y[y.length - 1] - Math.min(...y), r = reversals(x, s * .22);
+      return .2 + .3 * Math.min(2, r) + .2 * Math.min(1, Math.max(0, down) / (s * .3));
+    },
+    HELLO(hs, t) {
+      const h = hs[0]; if (!h || h.n < 3) { keep(t, 500); return 0; }
+      hist.push({ t, x: h.P[12][0], s: h.palm }); keep(t, 2000);
+      return .1 + .3 * Math.min(3, reversals(hist.map(k => k.x), h.palm * .22));
+    },
+    'THANK YOU'(hs, t, asp) {
+      const h = hs[0]; if (h && h.n >= 3 && near(h.P[12], asp, FACE.chin, .2, .13)) { if (!phase || h.P[12][1] < y0) y0 = h.P[12][1]; phase = 1; t0 = t; s0 = h.palm; }
+      if (phase && t - t0 > 1800) phase = 0; if (!phase) return 0;
+      return h ? .5 + .5 * Math.min(1, Math.max((h.P[12][1] - y0) / .13, (h.palm / s0 - 1) / .25, 0)) : .5;
+    },
+    WHY(hs, t, asp) {
+      const h = hs[0]; if (h && [8, 12].some(i => near(h.P[i], asp, FACE.brow, .26, .14)) && !(phase && h.ext[4] && !h.ext[2])) { phase = 1; t0 = t; y0 = h.P[0][1]; }
+      if (phase && t - t0 > 2400) phase = 0; if (!phase) return 0;
+      return h && h.ext[4] && !h.ext[2] && !h.ext[3] && h.P[0][1] > y0 + .05 ? 1 : .5;
+    },
+    HELP(hs, t) {
+      if (hs.length > 1) { const [a, b] = hs; if (hyp(a.mid, b.mid) < .36 && Math.min(a.n, b.n) <= 1) { const y = (a.mid[1] + b.mid[1]) / 2; if (!phase) { phase = 1; y0 = y; } y0 = Math.max(y0, y); t0 = t; done = Math.max(0, (y0 - y) / .09); } }
+      if (phase && t - t0 > 1200) { phase = 0; done = 0; } return phase ? .4 + .6 * Math.min(1, done) : 0;
+    },
+    LOVE(hs, t) {
+      let ok = false; if (hs.length > 1) { const [a, b] = [...hs].sort((m, n) => m.mid[0] - n.mid[0]); ok = hyp(a.mid, b.mid) < .55 && a.n <= 2 && b.n <= 2 && a.P[9][0] < a.P[0][0] && b.P[9][0] > b.P[0][0]; }
+      if (ok) { if (!phase) { phase = 1; t0 = t; } s0 = t; } else if (phase && t - s0 > 400) phase = 0;
+      return phase ? .2 + .8 * Math.min(1, (s0 - t0) / 900) : 0;
+    }
+  };
+  return (hs, t, asp) => T[name](hs, t, asp);
+}
 
-    <!-- Video Container -->
-    <div id="video-container">
-        <video id="input_video"></video>
-    </div>
-    <canvas id="output_canvas"></canvas>
+// ---------- The three stories ----------
+// Steps: say(text, art) | sign(word, prompt, art) | learn(letters) | spell(word, prompt, who) | msg(text)
+// Edit the words here. Everything else reads from this list.
+const say = (text, art) => ({ t: 'say', text, art });
+const sign = (word, prompt) => ({ t: 'sign', word, prompt });
+const learn = letters => ({ t: 'learn', letters });
+const spell = (word, prompt, o = {}) => ({ t: 'spell', word, prompt, ...o });
 
-    <script>
-        // ========== GAME STATE ==========
-        let gameMode = null; // 'letters' or 'gestures'
-        let totalFragments = 0;
-        let isTransitioning = false;
-        let holdTimer = 0;
-        const REQUIRED_HOLD = 30;
-        let currentLevel = 0;
-        let currentStageIndex = 0;
-        let dialogueIndex = 0;
-        let currentDialogues = [];
+const STORIES = {
+  city: {
+    title: 'The Window Across', line: 'The power is out. Someone across the courtyard keeps signing the same eight letters at you.',
+    chapters: [
+      { name: 'First night', steps: [
+        say('The power went out at 9:40, four hours after you moved in. The whole city went with it. No lights, no phones.', ['sky', 0]),
+        say('Across the courtyard, one window still glows. Someone is standing in it with a flashlight, looking straight at you.', ['window']),
+        say('They raise a hand and make eight shapes, slowly. Then they do it again. You have no idea what it means. A warning, maybe.', ['message', '']),
+        say('On the stairs you meet Bea from 4B. She looks at your face, then at your hands, and she waves.', ['meet', 'bea']),
+        sign('HELLO', 'Wave back to Bea'),
+        say('Bea is Deaf. So are half the people in this building. She holds her candle where you can see her fingers, and starts at the beginning.', ['meet', 'bea']),
+        learn('ABCDE'), spell('BEA', 'Her name, the way she spells it'),
+        say('Bea laughs, nods, and points across the courtyard. Look again.', ['sky', 1]),
+        say('Two of the eight shapes are E. The first one is C. The rest is still dark.', ['message', 'ABCDE'])] },
+      { name: 'Candles', steps: [
+        say('Second night. A boy named Jai is selling candles on the landing. He is nine and he does not do discounts.', ['meet', 'jai']),
+        say('He studies your empty hands for a while. Then he sighs and gives you one for free.', ['meet', 'jai']),
+        sign('THANK YOU', 'Tell Jai'), say('He shrugs, but he sits down on the step. He has five more letters, and he goes fast.', ['meet', 'jai']),
+        learn('FGHIJ'), spell('JAI', 'He wants to see you spell his'),
+        say('Nothing new in the window tonight. The person across tries again anyway, slower, like someone with all the time in the world.', ['message', 'ABCDEFGHIJ'])] },
+      { name: 'The roof', steps: [
+        say('Third night. Footsteps on the stairs, dozens of them, all going up past your door. The whole building is climbing to the roof.', ['sky', 2]),
+        say('Mona from 6A stops on the landing and waits for you, holding the door open with her foot.', ['meet', 'mona']),
+        sign('WHY', 'Ask Mona what is going on'), say('She points up. With the city dark, the stars came back.', ['stars']),
+        say('You sit on the warm tar between strangers. Mona teaches you by starlight, her hands close to your face.', ['stars']),
+        learn('KLMNO'), spell('MONA', 'Spell her name before the clouds come in'),
+        say('C, O, M, E. Come. It was never a warning.', ['message', 'ABCDEFGHIJKLMNO'])] },
+      { name: 'Nine flights', steps: [
+        say('Fourth night. Petro from the ground floor has found a generator. It weighs about as much as Petro.', ['meet', 'petro']),
+        say('He gets it up one step, then looks at the other hundred and forty.', ['meet', 'petro']),
+        sign('HELP', 'Offer Petro a hand'), say('It takes the two of you an hour. At every landing you stop to breathe, and he gives you one more letter.', ['sky', 4]),
+        learn('PQRST'), spell('PETRO', 'He earned it'),
+        say('One shape left.', ['message', 'ABCDEFGHIJKLMNOPQRST'])] },
+      { name: 'The window across', steps: [
+        say('Fifth night. You already know what the missing letter must be. You want to be able to say it anyway.', ['window']),
+        learn('UVWXYZ'), spell('COMEOVER', 'Sign it back to the window', { show: 'COME OVER' }),
+        say('For five nights, somebody has been inviting you to dinner.', ['message', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ']),
+        say('You cross the courtyard. The door is already open. Bea is there, and Jai, and Mona, and Petro, and one empty chair.', ['table', 1]),
+        say('The person from the window is called Vera. She had been watching her new neighbor eat crackers alone in the dark since Monday.', ['table']),
+        sign('LOVE', 'She asks if you are glad you moved here'),
+        say('At 11:15 the power comes back. All over the city, the lights snap on.', ['sky', 7]),
+        say('Vera looks up at the ceiling lamp. Then she reaches over and switches it off again. The candles were better.', ['table'])] }
+    ], end: 'You can read the window now.'
+  },
+  cafe: {
+    title: 'First Day', line: 'You told a Deaf cafe owner that you “know some sign.” You know one sign.',
+    chapters: [
+      { name: '7:00, opening', steps: [
+        say('First day at Dee’s Coffee. Dee is Deaf, and so are most of the regulars. In the interview you told her you “know some sign.”', ['shop']),
+        say('You know one sign. Here comes Dee. Use it.', ['guest', 'dee']), sign('HELLO', 'Say hello to your boss'),
+        say('She waves back, hands you an apron and a marker, and writes on a napkin: names go on cups. Spell them back, so people know you got it right.', ['guest', 'dee']),
+        learn('ABCDE'), spell('DEE', 'Start with the boss'), say('Dee takes a photo of the cup. You are not sure if that is good.', ['cup', 'DEE']),
+        spell('ABE', 'First customer. Black coffee for Abe'), say('Abe checks his cup. It says Abe. He looks almost disappointed.', ['cup', 'ABE'])] },
+      { name: '8:15, the rush', steps: [
+        say('The line reaches the door. Everybody in it has a name, and some of the names have a J.', ['shop']), learn('FGHIJ'),
+        spell('JADE', 'Oat latte for Jade'), say('Jade puts five dollars in the tip jar before she has tasted anything. Brave.', ['guest', 'jade']),
+        sign('THANK YOU', 'Thank Jade, quickly, before she takes a sip'),
+        spell('GIA', 'Iced tea for Gia'), say('Gia asks if you are new. The whole line nods before you can answer.', ['guest', 'gia'])] },
+      { name: '10:30, Milo', steps: [
+        say('A quiet moment. Dee uses it to teach you five more letters. M and N are nearly the same, and she is enjoying this.', ['guest', 'dee']), learn('KLMNO'),
+        spell('MILO', 'Espresso for Milo'), say('Milo would like fourteen espressos. Just Milo. Fourteen.', ['guest', 'milo']),
+        sign('WHY', 'You have to ask'), say('He shows you a photo: thirteen teachers, one table, a mountain of ungraded finals. Say no more.', ['cup', 'MILO', 6]),
+        spell('NOEL', 'Decaf for Noel, who seems calm'), say('Noel is the only person you have met today with a normal heart rate.', ['cup', 'NOEL'])] },
+      { name: '1:00, the steamer', steps: [
+        say('Dee goes on her lunch break. She points at the milk steamer, then at you, then shakes her head very slowly.', ['guest', 'dee']), learn('PQRST'),
+        spell('PETRA', 'Cappuccino for Petra'), say('A cappuccino needs foam. Foam needs the steamer. You press the button with total confidence.', ['guest', 'petra']),
+        say('There is now milk on the ceiling.', ['boom']), sign('HELP', 'Now is the time'),
+        say('Dee arrives with a mop. Behind her is a man with a toolbox, who has clearly been here before.', ['boom']),
+        spell('SCOTT', 'The repairman wants a latte too. Two Ts, he is particular'), say('Scott fixes the steamer in one minute and drinks his latte in ten.', ['cup', 'SCOTT'])] },
+      { name: '5:00, closing', steps: [
+        say('Chairs up, lights low. Dee teaches you the last six letters across the counter. Z is just drawing a Z. You feel briefly like a genius.', ['guest', 'dee']), learn('UVWXYZ'),
+        spell('MAX', 'One last customer. Hot chocolate for Max'), say('Dee asks how the day went. She would like an honest answer.', ['guest', 'dee']),
+        sign('LOVE', 'Give her one'), say('She thinks about it. Then she slides a blank badge across the counter. It is the only name today that you have not spelled.', ['badge', '']),
+        { t: 'name' }, say('Dee checks every letter, and pins it on you herself. Tomorrow, 6:45.', ['badge', '@'])] }
+    ], end: 'You have the job.'
+  },
+  film: {
+    title: 'The Missing Cards', line: 'A lost silent film with every title card cut out. The actress is spelling something with her hand.',
+    chapters: [
+      { name: 'Reel one', steps: [
+        say('The archive sends you a film nobody has screened since 1927. The can says: The Silent Tower. Under that, in red: do not project.', ['can']),
+        say('It has no title cards. Somebody cut out every single one and left only the splices.', ['card', '']),
+        say('In the first shot, the lead actress looks into the lens and lifts her hand.', ['actress', '5']), sign('HELLO', 'Answer her'),
+        say('Then the scene begins. The hero talks and talks. And down beside her skirt, her right hand keeps moving. Small, steady shapes. She is spelling.', ['actress', 'E']),
+        learn('ABCDE'), spell('DEA', 'Copy her hand to read it', { hide: true, after: '?' }),
+        say('The fourth frame is burned through. Next to it a censor wrote in pencil: D, E, A, D. So that is where the curse came from.', ['card', 'DEAD?'])] },
+      { name: 'The burned frame', steps: [
+        say('At the bottom of the can, folded into the paper label, you find one loose frame. The burned edge fits.', ['can']), learn('FGHIJ'),
+        spell('F', 'Read the fourth letter', { hide: true, before: 'DEA' }),
+        say('Not dead. Deaf. A hundred years of ghost stories, because nobody in the room could read her hand.', ['card', 'DEAF']),
+        say('The camera keeps running after the take. Someone hands her a coat, and her fingers go to her chin.', ['actress', 'B']), sign('THANK YOU', 'Copy what she signs'),
+        say('She does not know the camera is still on. Or she does.', ['actress', 'I'])] },
+      { name: 'The wrong name', steps: [
+        say('Reel three. The credits give the lead role to Lillian Vane. In 1927 Lillian Vane was in Paris, and she could hear.', ['card', 'LILLIAN VANE']),
+        sign('WHY', 'Ask the screen'), say('The woman on the screen tilts her head, as if you had said it out loud. Her hand starts again.', ['actress', 'N']),
+        learn('KLMNO'), spell('NAME', 'Read her hand', { hide: true }), say('Name, she spells. Then the reel runs out.', ['card', 'NAME'])] },
+      { name: 'The tower scene', steps: [
+        say('Reel four. The tower set starts to lean, and this part was not in the script. The actor playing the guard is trapped under a beam.', ['tower']),
+        say('Everyone is shouting. You can see it in their mouths. She is the only one who can be understood.', ['tower']), sign('HELP', 'Copy her sign'),
+        learn('PQRST'), spell('ESTHER', 'She turns to the lens. Read her hand', { hide: true }),
+        say('Esther. She is not in the credits, or the payroll, or any book about the studio. She is only here.', ['card', 'ESTHER'])] },
+      { name: 'The last reel', steps: [
+        say('One question is left. Who cut the cards?', ['can']), learn('UVWXYZ'),
+        say('Taped inside the lid is a receipt for one splicer and one pair of scissors. It is signed E. Marsh. Esther.', ['card', 'E. MARSH']),
+        say('She did it herself. With the cards in, people read. With the cards gone, there was nothing left to look at but her hands.', ['actress', 'W']),
+        spell('WATCHME', 'Her last line', { hide: true, show: 'WATCH ME' }), say('Then she crosses both arms over her chest and holds them there until the film ends.', ['actress', 'LOVE']),
+        sign('LOVE', 'Answer her'), say('The archive asks you to write new title cards for the restored print. You send them back an empty box.', ['premiere'])] }
+    ], end: 'You read every frame.', note: 'Esther and her film are invented. Deaf actors did work in silent films. One of them, Granville Redmond, appeared with Charlie Chaplin.'
+  }
+};
+const MESSAGE = 'COMEOVER';
 
-        // ========== LETTER MODE DATA ==========
-        const letterStages = [
-            {
-                name: "Stage 1: The Sealed Door",
-                scene: "city-door",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "You arrive at the blocked city streets. Everything is quiet. No one can speak." },
-                    { speaker: "NARRATOR", text: "A locked door stands before you with mysterious symbols floating on its surface." },
-                    { speaker: "SYSTEM", text: "Learn the A-E letter gestures to unlock the door mechanism." },
-                    { speaker: "NARRATOR", text: "The door opens. An NPC appears and greets you in ASL." },
-                    { speaker: "NPC", text: "..." },
-                    { speaker: "SYSTEM", text: "You realize gestures are the only way to communicate." },
-                    { speaker: "SYSTEM", text: "+3 FRAGMENTS OBTAINED" }
-                ],
-                fragments: 3,
-                letters: [
-                    { char: 'A', hint: "FIST, THUMB SIDE", img: "a" },
-                    { char: 'B', hint: "OPEN PALM, THUMB IN", img: "b" },
-                    { char: 'C', hint: "CURVED CUP SHAPE", img: "c" },
-                    { char: 'D', hint: "INDEX FINGER UP", img: "d" },
-                    { char: 'E', hint: "CURLED FIST, THUMB UNDER", img: "e" }
-                ]
-            },
-            {
-                name: "Stage 2: The Confused Residents",
-                scene: "city-npc",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "At the end of the street, several NPCs try to guide you forward." },
-                    { speaker: "NARRATOR", text: "But you can't understand their gestures yet." },
-                    { speaker: "SYSTEM", text: "Learn F-J gestures to understand their intentions and help them move obstacles." },
-                    { speaker: "NPC", text: "..." },
-                    { speaker: "NARRATOR", text: "The NPCs gesture their thanks to you." },
-                    { speaker: "NPC", text: "You've started to communicate, but this is only the beginning." },
-                    { speaker: "SYSTEM", text: "+3 FRAGMENTS OBTAINED" }
-                ],
-                fragments: 3,
-                letters: [
-                    { char: 'F', hint: "THREE FINGERS TOGETHER", img: "f" },
-                    { char: 'G', hint: "POINT WITH INDEX & THUMB", img: "g" },
-                    { char: 'H', hint: "TWO FINGERS SIDEWAYS", img: "h" },
-                    { char: 'I', hint: "PINKY UP", img: "i" },
-                    { char: 'J', hint: "PINKY HOOK MOTION", img: "j" }
-                ]
-            },
-            {
-                name: "Stage 3: The Guardian's Challenge",
-                scene: "city-guardian",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "Deep in the city, a mysterious guardian appears, blocking your path." },
-                    { speaker: "GUARDIAN", text: "..." },
-                    { speaker: "NARRATOR", text: "The guardian challenges you with ASL gestures." },
-                    { speaker: "SYSTEM", text: "Use K-O letters to respond correctly." },
-                    { speaker: "NARRATOR", text: "The guardian dissipates. A path of light appears on the ground." },
-                    { speaker: "SYSTEM", text: "You feel the power and importance of gestures." },
-                    { speaker: "SYSTEM", text: "+4 FRAGMENTS OBTAINED" }
-                ],
-                fragments: 4,
-                letters: [
-                    { char: 'K', hint: "TWO FINGERS UP & OUT", img: "k" },
-                    { char: 'L', hint: "L SHAPE", img: "l" },
-                    { char: 'M', hint: "THUMB UNDER THREE FINGERS", img: "m" },
-                    { char: 'N', hint: "THUMB UNDER TWO FINGERS", img: "n" },
-                    { char: 'O', hint: "CIRCLE SHAPE", img: "o" }
-                ]
-            },
-            {
-                name: "Stage 4: The Broken Bridge",
-                scene: "city-bridge",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "Ahead lies a broken bridge. NPCs cannot cross." },
-                    { speaker: "SYSTEM", text: "Use P-T letter gestures to activate the bridge control mechanism." },
-                    { speaker: "NARRATOR", text: "The bridge gradually restores as you complete each gesture." },
-                    { speaker: "NARRATOR", text: "After the bridge is repaired, the NPC leads you to see the city skyline in the distance." },
-                    { speaker: "NPC", text: "There are more places in the world waiting to be explored." },
-                    { speaker: "SYSTEM", text: "+4 FRAGMENTS OBTAINED" }
-                ],
-                fragments: 4,
-                letters: [
-                    { char: 'P', hint: "K SHAPE, POINTING DOWN", img: "p" },
-                    { char: 'Q', hint: "G SHAPE, POINTING DOWN", img: "q" },
-                    { char: 'R', hint: "CROSS FINGERS", img: "r" },
-                    { char: 'S', hint: "FIST, THUMB OVER", img: "s" },
-                    { char: 'T', hint: "THUMB BETWEEN FINGERS", img: "t" }
-                ]
-            },
-            {
-                name: "Stage 5: Reawakening the Sound",
-                scene: "city-tower",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "You reach the city center. A tower has sealed the world's core sound." },
-                    { speaker: "SYSTEM", text: "Learn U-Z gestures to activate the letter symbol devices on the tower one by one." },
-                    { speaker: "NARRATOR", text: "As each gesture is recognized, symbols on the tower light up in sequence." },
-                    { speaker: "NARRATOR", text: "The tower glows brightly. The city gradually restores 'communication'." },
-                    { speaker: "NPC", text: "Thank you, Signer." },
-                    { speaker: "NARRATOR", text: "You have become the city's SIGNER. The world slowly begins to revive." },
-                    { speaker: "SYSTEM", text: "+5 FRAGMENTS OBTAINED" },
-                    { speaker: "SYSTEM", text: "GAME COMPLETE! WORLD RESTORED!" }
-                ],
-                fragments: 5,
-                letters: [
-                    { char: 'U', hint: "TWO FINGERS TOGETHER UP", img: "u" },
-                    { char: 'V', hint: "PEACE SIGN", img: "v" },
-                    { char: 'W', hint: "THREE FINGERS UP", img: "w" },
-                    { char: 'X', hint: "HOOK INDEX FINGER", img: "x" },
-                    { char: 'Y', hint: "PINKY & THUMB OUT", img: "y" },
-                    { char: 'Z', hint: "DRAW Z IN AIR", img: "z" }
-                ]
-            }
-        ];
+const HOW = {
+  A: 'Make a fist. Rest your thumb against the side.', B: 'Four fingers up and together. Fold your thumb across your palm.', C: 'Curve your hand, as if you were holding a cup.',
+  D: 'Index finger up. The other fingertips meet your thumb.', E: 'Curl your fingers down until they rest on your thumb.', F: 'Index finger and thumb touch. The other three stay up.',
+  G: 'Point sideways with your index finger, thumb alongside it.', H: 'Point sideways with two fingers held together.', I: 'Make a fist and raise your little finger.',
+  J: 'Raise your little finger, then draw a J with it.', K: 'Two fingers up and apart. Your thumb touches the middle one.', L: 'Index finger up, thumb straight out.',
+  M: 'Tuck your thumb under three fingers.', N: 'Tuck your thumb under two fingers.', O: 'All your fingertips meet your thumb in a circle.',
+  P: 'Make a K, then tip it so it points down.', Q: 'Make a G, then point it at the floor.', R: 'Cross your middle finger behind your index finger.',
+  S: 'Make a fist with your thumb across the front.', T: 'Make a fist. Your thumb peeks out between the first two fingers.', U: 'Two fingers up, pressed together.',
+  V: 'Two fingers up, spread apart.', W: 'Three fingers up. Your thumb holds down the little one.', X: 'Raise your index finger and bend it into a hook.',
+  Y: 'Thumb and little finger out. Fold the rest.', Z: 'Point with your index finger and draw a Z.',
+  HELLO: 'Open your hand and wave it from side to side.', 'THANK YOU': 'Touch your chin with flat fingers, then bring your hand forward and down.',
+  WHY: 'Touch your forehead, then bring your hand down with only thumb and little finger out.', HELP: 'Set a fist on your open palm, then lift both hands together.',
+  LOVE: 'Make two fists and cross your arms over your chest.'
+};
+// Shown when the camera sees one letter but the game wants another: 'wanted' + 'seen'.
+const FIX = {
+  UV: 'Press the two fingers together.', UR: 'Uncross your fingers.', UH: 'Point them up, not sideways.', UK: 'Tuck your thumb in and close the gap.', VU: 'Spread the two fingers apart.', VK: 'Move your thumb down, away from the middle finger.', VW: 'Fold your ring finger down.',
+  RU: 'Cross the two fingers over each other.', RV: 'Cross the two fingers over each other.', KV: 'Bring your thumb up to touch your middle finger.', KP: 'Point it up.', PK: 'Tip your wrist so your fingers point down.', HU: 'Turn your hand so the fingers point sideways.', HG: 'Put your middle finger next to your index finger.',
+  GH: 'Fold your middle finger in.', GQ: 'Point sideways, not down.', QG: 'Point your fingers at the floor.', GL: 'Turn your hand so the index finger points sideways.', DX: 'Straighten your index finger.', XD: 'Bend your index finger into a hook.', DL: 'Bring your thumb in to meet your other fingertips.', LD: 'Stick your thumb straight out.',
+  AS: 'Move your thumb to the side of your fist.', SA: 'Bring your thumb across the front of your fingers.', AT: 'Pull your thumb out to the side.', TA: 'Tuck your thumb between your first two fingers.', TN: 'Your thumb goes under one finger only.', NT: 'Your thumb goes under two fingers.', NM: 'Your thumb goes under two fingers, not three.', MN: 'Your thumb goes under three fingers.',
+  MS: 'Hide your thumb under three fingers.', NS: 'Hide your thumb under two fingers.', SM: 'Bring your thumb out in front.', SN: 'Bring your thumb out in front.', ST: 'Bring your thumb out in front.', TS: 'Tuck your thumb between your first two fingers.', ES: 'Lift your fingertips so they rest on top of your thumb.', SE: 'Close your fist all the way.', EO: 'Curl your fingers in tighter.', OC: 'Close the circle.', CO: 'Open the circle a little.',
+  IY: 'Fold your thumb in.', YI: 'Stick your thumb out.', WB: 'Fold your little finger down.', WV: 'Raise your ring finger too.', FB: 'Touch your index finger to your thumb.', BF: 'Raise your index finger.', WF: 'Raise your index finger and fold the little one.'
+};
 
-        // ========== GESTURE MODE DATA ==========
-        const gestureStages = [
-            {
-                name: "Stage 1: First Greeting",
-                word: "HELLO",
-                gesture: "wave",
-                hint: "WAVE YOUR HAND\n\nRaise your open hand\nand move it side to side",
-                scene: "city-door",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "You arrive at the blocked city streets. Everything is quiet." },
-                    { speaker: "SYSTEM", text: "Learn the greeting gesture to unlock the door." },
-                    { speaker: "NARRATOR", text: "The door opens. An NPC waves back at you." },
-                    { speaker: "NPC", text: "Hello, Signer. Welcome to our silent world." },
-                    { speaker: "SYSTEM", text: "+3 FRAGMENTS OBTAINED" }
-                ],
-                fragments: 3
-            },
-            {
-                name: "Stage 2: Gratitude",
-                word: "THANK YOU",
-                gesture: "thanks",
-                hint: "THANK YOU\n\nTouch your chin\nthen move hand forward",
-                scene: "city-npc",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "NPCs try to guide you forward but struggle to communicate." },
-                    { speaker: "SYSTEM", text: "Learn the thank you gesture to show appreciation." },
-                    { speaker: "NPC", text: "..." },
-                    { speaker: "NARRATOR", text: "The NPCs smile warmly at your gratitude." },
-                    { speaker: "NPC", text: "Your kindness brings hope to us all." },
-                    { speaker: "SYSTEM", text: "+3 FRAGMENTS OBTAINED" }
-                ],
-                fragments: 3
-            },
-            {
-                name: "Stage 3: Asking Why",
-                word: "WHY",
-                gesture: "why",
-                hint: "WHY\n\nTouch your forehead\nthen pull hand down",
-                scene: "city-guardian",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "A mysterious guardian blocks your path." },
-                    { speaker: "SYSTEM", text: "Ask why this world fell silent." },
-                    { speaker: "GUARDIAN", text: "Because people stopped listening to each other." },
-                    { speaker: "NARRATOR", text: "The guardian fades into light." },
-                    { speaker: "SYSTEM", text: "+4 FRAGMENTS OBTAINED" }
-                ],
-                fragments: 4
-            },
-            {
-                name: "Stage 4: Offering Help",
-                word: "HELP",
-                gesture: "help",
-                hint: "HELP\n\nPlace fist on open palm\nLift both hands up together",
-                scene: "city-bridge",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "A broken bridge separates you from the city center." },
-                    { speaker: "SYSTEM", text: "Offer your help to rebuild connection." },
-                    { speaker: "NARRATOR", text: "NPCs join you, working together through gestures." },
-                    { speaker: "NPC", text: "Together, we can overcome any barrier." },
-                    { speaker: "SYSTEM", text: "+4 FRAGMENTS OBTAINED" }
-                ],
-                fragments: 4
-            },
-            {
-                name: "Stage 5: Sharing Love",
-                word: "LOVE",
-                gesture: "love",
-                hint: "LOVE\n\nCross both arms\nover your chest/heart",
-                scene: "city-tower",
-                dialogues: [
-                    { speaker: "NARRATOR", text: "The tower at the city's heart pulses with sealed energy." },
-                    { speaker: "SYSTEM", text: "Share love to restore what was lost." },
-                    { speaker: "NARRATOR", text: "Light floods the city. Sound returns in whispers, then waves." },
-                    { speaker: "NPC", text: "You reminded us what truly connects us all." },
-                    { speaker: "NARRATOR", text: "You have become the SIGNER who restored the world." },
-                    { speaker: "SYSTEM", text: "+5 FRAGMENTS OBTAINED" },
-                    { speaker: "SYSTEM", text: "GAME COMPLETE! WORLD RESTORED!" }
-                ],
-                fragments: 5
-            }
-        ];
+// ---------- Pictures ----------
+const wrap = (g, label = '') => `<svg viewBox="0 0 1280 800" preserveAspectRatio="xMidYMid slice" ${label ? `role="img" aria-label="${label}"` : 'aria-hidden="true"'}>${g}</svg>`;
+const PEOPLE = {
+  bea: { skin: '#8f5a41', shade: '#6d3f2c', hair: '#d9d3e6', coat: '#c9566b', style: 'bun' }, jai: { skin: '#b97a55', shade: '#8f5838', hair: '#1f1836', coat: '#2f8f83', style: 'short', small: 1 },
+  mona: { skin: '#e2a887', shade: '#b97c5e', hair: '#7a3140', coat: '#e0a13a', style: 'bob' }, petro: { skin: '#d79a7c', shade: '#a86f53', hair: '#4a3427', coat: '#4a64a8', style: 'beard' },
+  vera: { skin: '#cf8f6d', shade: '#9c6246', hair: '#2b2140', coat: '#d8637a', style: 'long' }, dee: { skin: '#8a5238', shade: '#653722', hair: '#15121f', coat: '#11104a', style: 'bun', apron: '#ffc0dc' },
+  jade: { skin: '#e6b08f', shade: '#b97f60', hair: '#e8432b', coat: '#08734a', style: 'bob' }, gia: { skin: '#a26444', shade: '#76442c', hair: '#1f1a2c', coat: '#e8432b', style: 'long' },
+  milo: { skin: '#e9b99a', shade: '#bd8565', hair: '#8a5a2c', coat: '#2543f5', style: 'beard' }, petra: { skin: '#d79a7c', shade: '#a86f53', hair: '#f1efe6', coat: '#11104a', style: 'bob' },
+  esther: { skin: '#e4ece6', shade: '#93b0b4', hair: '#142e3b', coat: '#3b6476', style: 'wave' }
+};
+function person(id, x, y, s = 1, o = {}) {
+  const p = PEOPLE[id], H = o.dark || p.hair, k = s * (p.small ? .82 : 1);
+  const back = { long: `<path d="M-104 -20C-120 -190 120 -190 104 -20L112 150H-112Z" fill="${H}"/>`, bob: `<path d="M-108 40C-128 -190 128 -190 108 40Z" fill="${H}"/>`, bun: `<circle cy="-150" r="46" fill="${H}"/>`, wave: `<path d="M-108 34C-132 -180 132 -180 108 34Q70 66 60 20H-60Q-70 66 -108 34Z" fill="${H}"/>` }[p.style] || '';
+  const beard = p.style === 'beard' ? `<path d="M-84 10C-84 120 84 120 84 10C60 44 40 34 0 34S-60 44 -84 10Z" fill="${H}"/>` : '';
+  return `<g transform="translate(${x} ${y}) scale(${k})">${back}<path d="M-215 330C-215 180 -120 145 0 145S215 180 215 330V640H-215Z" fill="${o.dark || p.coat}"/>${p.apron ? `<path d="M-95 640V250H95V640ZM-95 255L-70 152M95 255L70 152" fill="${p.apron}" stroke="${p.apron}" stroke-width="16"/>` : ''}<rect x="-40" y="65" width="80" height="112" rx="36" fill="${o.dark || p.shade}"/><ellipse rx="86" ry="106" fill="${o.dark || p.skin}"/><path d="M-92 4C-108 -128 -46 -140 0 -138S108 -128 92 4C80 -56 40 -70 0 -68S-80 -56 -92 4Z" fill="${o.dark || H}"/>${beard}${o.dark ? '' : `<path d="M-32 0v8M32 0v8" stroke="#1b1526" stroke-width="11" stroke-linecap="round"/><path d="${o.sad ? 'M-22 58q22 -14 44 0' : 'M-22 50q22 17 44 0'}" fill="none" stroke="${p.style === 'beard' ? '#f4e6dc' : '#1b1526'}" stroke-width="8" stroke-linecap="round"/>`}</g>`;
+}
+const skinOf = id => ({ fill: PEOPLE[id].skin, line: PEOPLE[id].shade, sleeve: PEOPLE[id].coat });
+const WIN = (id, a, b) => `<pattern id="${id}" width="7.2" height="10" patternUnits="userSpaceOnUse"><rect x="1.4" y="2" width="4" height="5.6" fill="${a}" opacity="${b}"/></pattern>`;
+const TOWERS = [['B', 90, 700, 210], ['Y', 270, 690, 200], ['L', 455, 705, 250], ['V', 670, 620, 400], ['I', 840, 700, 240], ['W', 1015, 660, 330], ['5', 1200, 700, 250]];
 
-        let allLevels = [];
-        let stages = [];
+const ART = {
+  // --- City ---
+  sky(n = 0) {
+    const night = ['#2d2468', '#4b3a86', '#7d4a86', '#b7657f'];
+    return wrap(`<defs>${WIN('wl', '#ffe08a', 1)}${WIN('wd', '#8d80c4', .28)}</defs><rect width="1280" height="800" fill="${night[0]}"/><rect y="300" width="1280" height="500" fill="${night[1]}"/><rect y="440" width="1280" height="360" fill="${night[2]}"/><rect y="560" width="1280" height="240" fill="${night[3]}"/><circle cx="1030" cy="190" r="62" fill="#ffe9c2"/>
+    ${[['V', 170, 640, 210], ['B', 370, 620, 220], ['Y', 560, 640, 210], ['L', 960, 640, 250], ['B', 1120, 620, 200]].map(t => handSVG(t[0], { x: t[1], y: t[2], s: t[3], arm: 3, fill: '#5d4188', line: '#4d3577', sleeve: '#5d4188' })).join('')}
+    ${TOWERS.map((t, i) => handSVG(t[0], { x: t[1], y: t[2], s: t[3], arm: 3, fill: '#211a52', line: '#4b3f92', sleeve: '#211a52', over: i < n ? 'url(#wl)' : 'url(#wd)' })).join('')}`, 'A city of towers shaped like raised hands, ' + (n ? n + ' of them lit' : 'all dark'));
+  },
+  window() { return ART.courtyard(person('vera', 0, 0, .52, { dark: '#3a2a5c' }) + handSVG('C', { x: 92, y: 70, s: 120, flip: true, fill: '#3a2a5c', line: '#8a6a4e', sleeve: '#3a2a5c' })); },
+  courtyard(inner) {
+    let g = '<rect width="1280" height="800" fill="#1a1444"/><rect x="130" y="0" width="1020" height="800" fill="#2a2160"/>';
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 6; c++) if (!(r > 0 && r < 3 && c > 1 && c < 4)) g += `<rect x="${185 + c * 160}" y="${30 + r * 180}" width="106" height="130" fill="#3a3078"/><path d="M${238 + c * 160} ${30 + r * 180}v130" stroke="#2a2160" stroke-width="7"/>`;
+    return wrap(g + `<defs><clipPath id="wc"><rect x="488" y="196" width="304" height="330"/></clipPath></defs><rect x="472" y="180" width="336" height="362" fill="#6a5aae"/><rect x="488" y="196" width="304" height="330" fill="#ffd98a"/><g clip-path="url(#wc)"><circle cx="640" cy="400" r="150" fill="#ffe9b8"/><g transform="translate(620 370)">${inner}</g></g><rect x="456" y="540" width="368" height="18" fill="#6a5aae"/>`, 'A single lit window with someone signing in it');
+  },
+  message(known = '') { // the eight handshapes, named as you learn them
+    return wrap(`<rect width="1280" height="800" fill="#2a2160"/><rect y="150" width="1280" height="350" fill="#ffd98a"/>` + [...MESSAGE].map((l, i) => {
+      const x = 142 + i * 137 + (i > 3 ? 40 : 0), k = known.includes(l);
+      return handSVG(l, { x, y: 385, s: 172, arm: 1.2, flip: true, fill: k ? '#c97b5d' : '#3a2a5c', line: k ? '#8a4a33' : '#6b578f', sleeve: k ? '#d8637a' : '#3a2a5c' }) + `<text x="${x}" y="110" text-anchor="middle" font-size="84" font-weight="800" fill="${k ? '#ffe08a' : '#6a5aae'}">${k ? l : '?'}</text>`;
+    }).join(''), 'Eight handshapes. Read so far: ' + [...MESSAGE].map(l => known.includes(l) ? l : 'unknown').join(', '));
+  },
+  meet(id) {
+    return wrap(`<rect width="1280" height="800" fill="#3a2f7a"/><path d="M760 800V640H880V540H1000V440H1120V340H1280V800Z" fill="#2a2160"/><circle cx="560" cy="300" r="330" fill="#a45a97"/><circle cx="560" cy="300" r="235" fill="#e67f83"/><circle cx="560" cy="300" r="150" fill="#ffb27a"/>${person(id, 560, 300, 1.15)}<rect x="858" y="395" width="44" height="145" fill="#fff1d6"/><path d="M880 330q34 42 0 62q-34 -20 0 -62Z" fill="#ffe08a"/>` + handSVG(id === 'bea' ? '5' : id === 'petro' ? 'A' : 'I', { x: 800 - 100 * (PEOPLE[id].small || 0), y: 430, s: 190, flip: true, arm: 1.3, ...skinOf(id) }), id[0].toUpperCase() + id.slice(1) + ' on the stairs');
+  },
+  stars() {
+    let g = '<rect width="1280" height="800" fill="#1b1650"/>'; for (let i = 0; i < 150; i++) { const a = i * 137.5, r = 5.5 * i ** .97; g += `<circle cx="${(640 + a * 7.3) % 1280}" cy="${(r * 1.7 + a) % 560}" r="${1.5 + (i % 5) * .9}" fill="${i % 4 ? '#ffffff' : '#ffe08a'}"/>`; }
+    return wrap(g + `<rect y="560" width="1280" height="240" fill="#3a2f7a"/>${['mona', 'bea', 'petro', 'jai'].map((p, i) => person(p, 250 + i * 260, 480, .52, { dark: ['#120e38', '#19134a', '#120e38', '#19134a'][i] })).join('')}`, 'Neighbors on the roof under a sky full of stars');
+  },
+  table(empty) {
+    return wrap(`<rect width="1280" height="800" fill="#7d4a86"/><rect y="0" width="1280" height="330" fill="#a45a97"/><circle cx="640" cy="330" r="300" fill="#e67f83"/><circle cx="640" cy="330" r="190" fill="#ffb27a"/>${['jai', 'bea', 'vera', 'mona', 'petro'].map((p, i) => empty && p === 'vera' ? '<path d="M555 500V270H725V500M555 330H725M555 390H725" fill="none" stroke="#4b2a5c" stroke-width="20" stroke-linejoin="round"/>' : person(p, 170 + i * 235, 300 + (p === 'jai' ? 30 : 0), .62)).join('')}<rect y="480" width="1280" height="320" fill="#fff1d6"/>${[210, 640, 1070].map(x => `<rect x="${x - 11}" y="425" width="22" height="85" fill="#ffffff"/><path d="M${x} 378q22 28 0 42q-22 -14 0 -42Z" fill="#ffe08a"/>`).join('')}${[110, 330, 520, 760, 950, 1170].map(x => `<ellipse cx="${x}" cy="545" rx="72" ry="20" fill="#d8637a"/><ellipse cx="${x}" cy="541" rx="52" ry="12" fill="#ffd98a"/>`).join('')}`, 'Five neighbors around a candlelit table');
+  },
+  // --- Cafe ---
+  shop() {
+    return wrap(`<rect width="1280" height="800" fill="#ffd21f"/><rect width="640" height="800" fill="#2543f5"/><rect y="520" width="1280" height="280" fill="#11104a"/>${handSVG('C', { x: 330, y: 470, s: 330, arm: 1, fill: '#ffc0dc', line: '#2543f5', sleeve: '#ffffff' })}${ART.cupShape(930, 330, 1.25, '#ffffff', '#e8432b', '')}<path d="M880 130q-28 -34 0 -62t0 -58M960 130q-28 -34 0 -62t0 -58" fill="none" stroke="#11104a" stroke-width="13" stroke-linecap="round"/>`, 'A hand and a coffee cup');
+  },
+  cupShape: (x, y, s, c, band, name) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-105 -130H105L78 170H-78Z" fill="${c}"/><rect x="-118" y="-158" width="236" height="34" rx="8" fill="#11104a"/><path d="M-98 -50H98L86 88H-86Z" fill="${band}"/><text y="44" text-anchor="middle" font-size="${name.length > 4 ? 48 : 62}" font-weight="900" fill="#ffffff">${name}</text></g>`,
+  guest(id) {
+    const bg = { dee: '#ffd21f', jade: '#ffc0dc', gia: '#7fd3ff', milo: '#ff8a5c', petra: '#ffc0dc' }[id];
+    return wrap(`<rect width="1280" height="800" fill="${bg}"/>${person(id, 560, 270, 1.35)}${handSVG(id === 'gia' ? '1' : '5', { x: 930, y: 420, s: 250, flip: true, arm: 1, ...skinOf(id) })}<rect y="560" width="1280" height="240" fill="#11104a"/>`, id[0].toUpperCase() + id.slice(1) + ' at the counter');
+  },
+  cup(name, n = 1) {
+    return wrap(`<rect width="1280" height="800" fill="#08734a"/><rect y="520" width="1280" height="280" fill="#045c3a"/>${n > 1 ? [...Array(14)].map((_, i) => ART.cupShape(130 + i % 7 * 170, i < 7 ? 215 : 430, .62, '#ffffff', '#e8432b', name)).join('') : ART.cupShape(640, 310, 1.6, '#ffffff', '#e8432b', name)}`, `${n > 1 ? 'Fourteen cups' : 'A cup'} that says ${name}`);
+  },
+  boom() {
+    let g = '<rect width="1280" height="800" fill="#e8432b"/>'; for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; g += `<path d="M640 360L${640 + 1100 * Math.cos(a)} ${360 + 1100 * Math.sin(a)}L${640 + 1100 * Math.cos(a + .13)} ${360 + 1100 * Math.sin(a + .13)}Z" fill="#ffd21f"/>`; }
+    return wrap(g + `<path d="M0 0H1280V70Q1230 170 1180 80T1060 90Q1030 220 980 90T850 80Q800 150 740 84T600 90Q560 250 510 96T370 80Q320 160 270 84T130 90Q90 200 50 84T0 90Z" fill="#ffffff"/><rect x="510" y="270" width="260" height="240" rx="16" fill="#11104a"/><circle cx="640" cy="360" r="46" fill="#ffffff"/><path d="M640 360l24 -30" stroke="#e8432b" stroke-width="10" stroke-linecap="round"/><path d="M770 420h70v90" fill="none" stroke="#11104a" stroke-width="22"/><rect y="510" width="1280" height="290" fill="#11104a"/>`, 'The milk steamer has exploded');
+  },
+  badge(name) {
+    return wrap(`<rect width="1280" height="800" fill="#ffc0dc"/><path d="M340 800V230L470 0H810L940 230V800Z" fill="#2543f5"/><rect x="400" y="210" width="480" height="250" rx="22" fill="#ffffff"/><rect x="400" y="210" width="480" height="74" rx="22" fill="#e8432b"/><rect x="400" y="260" width="480" height="26" fill="#e8432b"/><text x="640" y="263" text-anchor="middle" font-size="42" font-weight="800" fill="#ffffff">Dee’s Coffee</text><text id="bn" x="640" y="400" text-anchor="middle" font-size="${name.length > 6 ? 78 : 104}" font-weight="900" fill="#11104a">${name}</text>`, name ? 'A name badge that says ' + name : 'A blank name badge');
+  },
+  // --- Silent film ---
+  iris: (inner, c = '#6f9aa5') => `<defs><clipPath id="ir"><circle cx="640" cy="310" r="282"/></clipPath></defs><rect width="1280" height="800" fill="#123243"/><circle cx="640" cy="310" r="298" fill="none" stroke="#3b6476" stroke-width="2"/><g clip-path="url(#ir)"><rect width="1280" height="800" fill="${c}"/>${inner}</g><path d="M392 0V800M905 0V330M909 420V800" stroke="#e3ede8" opacity=".18"/>`,
+  actress(h) {
+    const o = { fill: '#f4f6ee', line: '#7fa3ad', sleeve: '#3b6476' };
+    return wrap(ART.iris(`<circle cx="600" cy="250" r="210" fill="#94b8bd"/>${person('esther', 590, 270, .95)}` + (h === 'LOVE' ? handSVG('S', { x: 505, y: 500, s: 150, rot: -48, arm: 1.6, ...o }) + handSVG('S', { x: 675, y: 500, s: 150, rot: 48, flip: true, arm: 1.6, ...o }) : handSVG(h, { x: h === '5' ? 790 : 775, y: h === '5' ? 390 : 465, s: 165, flip: true, arm: 1.2, ...o }))), 'The actress on film, signing');
+  },
+  card(text) {
+    return wrap(`<rect width="1280" height="800" fill="#123243"/><rect x="190" y="70" width="900" height="440" fill="#0c2330" stroke="#7fa3ad" stroke-width="2"/><rect x="206" y="86" width="868" height="408" fill="none" stroke="#7fa3ad"/>${text ? `<text x="640" y="${text.length > 8 ? 318 : 334}" text-anchor="middle" font-size="${text.length > 8 ? 92 : 150}" fill="#e3ede8">${text}</text>` : '<path d="M330 200L950 380M330 380L950 200" stroke="#3b6476" stroke-width="3"/>'}`, text ? 'A title card: ' + text : 'A missing title card');
+  },
+  can() {
+    return wrap(`<rect width="1280" height="800" fill="#123243"/><rect y="430" width="1280" height="370" fill="#0c2330"/><circle cx="560" cy="300" r="225" fill="#5d8794"/><circle cx="560" cy="300" r="200" fill="#94b8bd"/>${[0, 72, 144, 216, 288].map(a => `<circle cx="${560 + 112 * Math.cos(a / 57.3)}" cy="${300 + 112 * Math.sin(a / 57.3)}" r="44" fill="#234c5e"/>`).join('')}<circle cx="560" cy="300" r="26" fill="#234c5e"/><path d="M700 470Q850 540 900 420T1130 380" fill="none" stroke="#dfe8e2" stroke-width="58"/><path d="M700 470Q850 540 900 420T1130 380" fill="none" stroke="#234c5e" stroke-width="40" stroke-dasharray="46 9"/>`, 'A reel of old film on a table');
+  },
+  tower() { return wrap(ART.iris(`<circle cx="700" cy="230" r="170" fill="#c0d6d3"/><g transform="rotate(13 640 560)"><path d="M560 640L590 120H720L750 640Z" fill="#234c5e"/><path d="M575 120H735L655 40Z" fill="#142e3b"/><rect x="632" y="190" width="46" height="70" fill="#f4f6ee"/></g><path d="M340 560L620 470L630 500L350 600Z" fill="#142e3b"/>${person('esther', 470, 380, .5, {})}${handSVG('A', { x: 575, y: 455, s: 90, flip: true, fill: '#f4f6ee', line: '#7fa3ad', sleeve: '#3b6476' })}<rect y="560" width="1280" height="200" fill="#142e3b"/>`), 'The film set tower leaning over'); },
+  premiere() {
+    let g = '<rect width="1280" height="800" fill="#3a1a22"/><path d="M0 0H200L250 800H0ZM1280 0H1080L1030 800H1280Z" fill="#a63d2f"/><rect x="290" y="40" width="700" height="400" fill="#f3bd62"/>' + `<g transform="translate(300 28) scale(.53)">${person('esther', 640, 300, 1.05).replace(/#e4ece6/g, '#e6b08f').replace(/#93b0b4/g, '#b97f60').replace(/#3b6476/g, '#a63d2f').replace(/#142e3b/g, '#4a2418')}</g>`;
+    g += handSVG('5', { x: 790, y: 330, s: 150, flip: true, arm: .7, fill: '#e6b08f', line: '#b97f60', sleeve: '#a63d2f' });
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 9 + r; i++) g += `<circle cx="${120 + i * 130 - r * 60}" cy="${505 + r * 75}" r="38" fill="${r ? '#12070b' : '#1f0d13'}"/><rect x="${70 + i * 130 - r * 60}" y="${540 + r * 75}" width="100" height="260" rx="34" fill="${r ? '#12070b' : '#1f0d13'}"/>`;
+    return wrap(g, 'An audience watching the restored film, now in color');
+  }
+};
 
-        // ========== MODE SELECTION ==========
-        function selectMode(mode) {
-            gameMode = mode;
-            
-            if (mode === 'letters') {
-                stages = letterStages;
-                allLevels = [];
-                stages.forEach(stage => {
-                    allLevels = allLevels.concat(stage.letters);
-                });
-                document.getElementById('letter-hud').style.display = 'block';
-                document.getElementById('gesture-hud').style.display = 'none';
-            } else {
-                stages = gestureStages;
-                document.getElementById('letter-hud').style.display = 'none';
-                document.getElementById('gesture-hud').style.display = 'block';
-            }
-            
-            enterTheWorld();
-        }
+// The figure that demonstrates a whole-word sign. It moves the way the player should.
+function demo(word, o) {
+  const H = (k, x, y, rot, s = 118, flip = true, arm = 1.5) => handSVG(k, { x, y, s, rot, flip, arm, ...o });
+  const body = `<path d="M40 480C40 340 120 305 200 305S360 340 360 480Z" fill="${o.body}"/><rect x="172" y="240" width="56" height="88" rx="26" fill="${o.shade}"/><ellipse cx="200" cy="175" rx="68" ry="84" fill="${o.face}"/><path d="M127 178C114 74 160 64 200 66S286 74 273 178C264 130 232 120 200 121S136 130 127 178Z" fill="${o.hair}"/><path d="M175 175v7M225 175v7" stroke="${o.hair}" stroke-width="9" stroke-linecap="round"/><path d="M183 216q17 12 34 0" fill="none" stroke="${o.hair}" stroke-width="7" stroke-linecap="round"/>`;
+  const m = { HELLO: `<g class="wave">${H('5', 330, 235, 8)}</g>`, 'THANK YOU': `<g class="thanks">${H('B', 268, 330, -32)}</g>`,
+    WHY: `<g class="why1">${H('B', 305, 205, -38)}</g><g class="why2">${H('Y', 312, 350, 0)}</g>`, HELP: `<g class="lift">${H('5', 90, 400, 78, 130, true, .8)}${H('A', 205, 372, 0, 118, true, .1)}</g>`,
+    LOVE: H('S', 120, 372, -40, 112, false, 1.2) + H('S', 280, 372, 40, 112, true, 1.2) }[word];
+  return `<svg viewBox="0 0 400 480" role="img" aria-label="How to sign ${word}">${body}${word === 'LOVE' ? `<path d="M250 470L135 385M150 470L265 385" stroke="${o.sleeve}" stroke-width="50" stroke-linecap="round"/>${H('S', 140, 385, -52, 105, false, 0)}${H('S', 260, 385, 52, 105, true, 0)}` : m}</svg>`;
+}
 
-        // ========== OPENING STORY ==========
-        const storyIds = ['t1', 't2', 't3', 't4', 't5'];
-        let storyStep = 0;
+// ---------- Game ----------
+const $ = id => document.getElementById(id), ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', WORDS = ['HELLO', 'THANK YOU', 'WHY', 'HELP', 'LOVE'];
+const IDS = ['city', 'cafe', 'film'];
+const save = (() => { let d = {}; try { d = JSON.parse(localStorage.getItem('signer-save')) || {}; } catch (e) {} return { learned: '', at: {}, done: {}, name: '', left: false, ...d }; })();
+const store = () => { try { localStorage.setItem('signer-save', JSON.stringify(save)); } catch (e) {} };
+let run = 0; // goes up whenever the player leaves, which stops whatever was running
+const live = r => { if (r !== run) throw 'left'; };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const show = id => ['pick', 'scene', 'play', 'practice'].forEach(s => { $(s).hidden = s !== id; });
+const theme = t => { document.body.dataset.theme = t; };
 
-        function playStory() {
-            if (storyStep < storyIds.length) {
-                const el = document.getElementById(storyIds[storyStep]);
-                el.style.opacity = 1;
+// --- Camera ---
+const cam = { on: false, asp: 16 / 9, hands: [], seen: 0, view: null, listeners: null, busy: false, max: 1 };
+const LIB = 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/';
+const video = document.createElement('video'); video.playsInline = true; video.muted = true;
+async function startCamera() {
+  if (cam.on) return true; if (cam.starting) return cam.starting;
+  return cam.starting = (async () => {
+    note('Starting the camera…');
+    try {
+      if (!navigator.mediaDevices) throw { name: 'Insecure' };
+      video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 960 }, height: { ideal: 540 }, facingMode: 'user' }, audio: false }); await video.play();
+    } catch (e) {
+      note(e.name === 'NotAllowedError' ? 'The camera is blocked. Allow it in your browser’s address bar and reload, or play with the button.' : e.name === 'NotFoundError' ? 'No camera found. You can still play with the button.' : 'The camera could not start. Close other apps that use it, or play with the button.');
+      cam.starting = null; return false;
+    }
+    try {
+      note('Loading hand tracking…');
+      if (!window.Hands) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = LIB + 'hands.js'; s.crossOrigin = 'anonymous'; s.onload = ok; s.onerror = no; document.head.append(s); });
+      cam.net = new Hands({ locateFile: f => LIB + f }); cam.net.setOptions({ maxNumHands: 1, modelComplexity: 1, minDetectionConfidence: .4, minTrackingConfidence: .5 });
+      cam.net.onResults(onHands); await cam.net.initialize?.();
+    } catch (e) { note('Hand tracking did not load. Check your connection and reload, or play with the button.'); video.srcObject.getTracks().forEach(t => t.stop()); cam.starting = null; return false; }
+    cam.on = true; note(''); document.body.classList.add('cam-on'); loop(); return true;
+  })();
+}
+function note(t) { $('note').textContent = t; if (!$('play').hidden && t) $('status').textContent = t; }
+function maxHands(n) { if (cam.max !== n) { cam.max = n; cam.net?.setOptions({ maxNumHands: n }); } }
+function onHands(r) {
+  const asp = cam.asp = video.videoWidth / video.videoHeight || 16 / 9;
+  cam.hands = (r.multiHandLandmarks || []).map(l => readHand(l.map(p => [p.x * asp, p.y])));
+  cam.listeners?.(cam.hands, performance.now());
+}
+async function loop() {
+  if (!cam.busy && video.readyState >= 2 && !document.hidden) { cam.busy = true; cam.net.send({ image: video }).catch(() => {}).finally(() => { cam.busy = false; }); }
+  if (cam.view) draw(cam.view); requestAnimationFrame(loop);
+}
+const LINKS = [[0, 1, 2, 3, 4], [0, 5, 6, 7, 8], [5, 9, 10, 11, 12], [9, 13, 14, 15, 16], [13, 17, 18, 19, 20], [0, 17]];
+function draw(v) {
+  const c = v.canvas, dpr = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, h = c.clientHeight; if (!w) return;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const x = c.getContext('2d'), vw = video.videoWidth, vh = video.videoHeight, k = Math.max(w / vw, h / vh); if (!vw) return;
+  x.setTransform(dpr, 0, 0, dpr, 0, 0); x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, (w - vw * k) / 2, (h - vh * k) / 2, vw * k, vh * k); x.restore();
+  const at = p => [w / 2 - (p[0] / cam.asp - .5) * vw * k, h / 2 + (p[1] - .5) * vh * k], T = document.body.dataset.theme, g = v.p || 0;
+  if (T === 'film' && !v.small) {
+    if (!v.won) { x.globalCompositeOperation = 'color'; x.fillStyle = '#4d7886'; x.fillRect(0, 0, w, h); x.globalCompositeOperation = 'source-over'; }
+    const m = cam.hands[0] ? at(cam.hands[0].mid) : v.last || [w / 2, h / 2], o = v.last || m; v.last = [o[0] + (m[0] - o[0]) * .18, o[1] + (m[1] - o[1]) * .18];
+    const r = h * .36 + g * g * Math.hypot(w, h) * .55;
+    if (!v.won) { x.fillStyle = 'rgba(12,35,48,.72)'; x.beginPath(); x.rect(0, 0, w, h); x.moveTo(v.last[0] + r, v.last[1]); x.arc(...v.last, r, 0, Math.PI * 2); x.fill('evenodd'); x.strokeStyle = '#f4f6ee'; x.lineWidth = 2.5; x.beginPath(); x.arc(...v.last, r, 0, 7); x.stroke(); }
+  }
+  if (T === 'cafe' && !v.small && g > 0) { x.globalAlpha = v.won ? .88 : .72; x.fillStyle = '#ffc0dc'; x.fillRect(0, h * (1 - g), w, h * g); x.globalAlpha = 1; }
+  if (v.face) { x.strokeStyle = '#ffffff'; x.lineWidth = 3; x.setLineDash([9, 9]); const top = at([0, FACE.brow - .1])[1], bot = at([0, FACE.chin])[1]; x.beginPath(); x.ellipse(w / 2, (top + bot) / 2, (bot - top) * .37, (bot - top) / 2, 0, 0, 7); x.stroke(); x.setLineDash([]); }
+  if (!v.won) { const s = v.small ? 1.5 : 3; x.strokeStyle = x.fillStyle = { city: '#ffe08a', cafe: '#2543f5', film: '#f3bd62' }[T] || '#ffd21f'; x.lineWidth = s; x.lineCap = x.lineJoin = 'round';
+    for (const hd of cam.hands) { const P = hd.P.map(at); for (const l of LINKS) { x.beginPath(); l.forEach((i, j) => x[j ? 'lineTo' : 'moveTo'](...P[i])); x.stroke(); } for (const p of P) { x.beginPath(); x.arc(...p, s * 1.6, 0, 7); x.fill(); } } }
+}
 
-                setTimeout(() => {
-                    el.style.opacity = 0;
-                    storyStep++;
-                    
-                    if (storyStep < storyIds.length) {
-                        setTimeout(playStory, 1000);
-                    } else {
-                        setTimeout(showTitle, 1000);
-                    }
-                }, 3000);
-            }
-        }
-        
-        function showTitle() {
-            document.querySelector('.pixel-title').classList.add('show');
-            setTimeout(() => {
-                document.getElementById('mode-selection').classList.add('show');
-            }, 2000);
-        }
-        
-        window.onload = () => setTimeout(playStory, 500);
+// --- One target: a letter or a word sign. Resolves when the player has signed it. ---
+const HOLD = 850;
+function attempt(target, o) {
+  const r = run, word = target.length > 1, moving = word || 'JZ'.includes(target), track = moving && tracker(target);
+  const v = cam.view = { canvas: $('cam'), p: 0, face: target === 'THANK YOU' || target === 'WHY' }; maxHands(['HELP', 'LOVE'].includes(target) ? 2 : 1);
+  let prob = null, best = 0, last = performance.now(), wrong = null, since = 0, pressed = false, sticky = 0, over = false;
+  const started = last; $('hold').hidden = cam.on; $('hint').hidden = !o.recall; $('status').textContent = cam.on ? (v.face ? 'Fit your face in the outline' : 'Show your hand to the camera') : 'Copy the sign, then hold the button';
+  const say = (t, ms = 0) => { const n = performance.now(); if (n < sticky) return; if ($('status').textContent !== t) $('status').textContent = t; if (ms) sticky = n + ms; };
+  return new Promise((ok, no) => {
+    const set = p => { v.p = Math.max(0, Math.min(1, p)); $('play').style.setProperty('--p', v.p); o.onProgress?.(v.p); };
+    const finish = async () => { if (over) return; over = true; clearInterval(tick); cam.listeners = null; v.won = true; set(1); sticky = 0; say(o.won || 'Got it'); $('play').classList.add('won'); $('hold').hidden = true; await wait(950); $('play').classList.remove('won'); if (r === run) { set(0); ok(); } else no('left'); };
+    const mine = cam.listeners = (hs, t) => {
+      if (over || pressed) return; const dt = Math.min(120, t - last); last = t;
+      if (moving) {
+        const g = track(hs, t, cam.asp); best = g > best ? g : Math.max(g, best - dt / 2500); set(best); if (g >= .99) return finish();
+        return say(!hs.length ? (v.face ? 'Fit your face in the outline, then sign' : target === 'HELP' || target === 'LOVE' ? 'Show both hands' : 'Show your hand to the camera') : g >= .45 ? 'Good, keep going' : target === 'J' ? 'Little finger up, then draw the J' : target === 'Z' ? 'Point, then draw the Z in the air' : ['HELP', 'LOVE'].includes(target) && hs.length < 2 ? 'Both hands need to be in the picture' : 'Now make the sign');
+      }
+      const h = hs[0]; if (!h) { prob = null; set(v.p - dt / 700); return say('Show your hand to the camera'); }
+      prob = prob ? prob.map((p, i) => p * .55 + h.prob[i] * .45) : h.prob;
+      if (isLetter(h, prob, target)) { set(v.p + dt / HOLD); wrong = null; if (v.p >= 1) return finish(); return say('That’s it, hold still'); }
+      set(v.p - dt / 900); const b = bestGuess(h, prob);
+      if (b && b !== target) {
+        if (b !== wrong) { wrong = b; since = t; } if (t - since > 450) say(`That looks like ${b}. ${FIX[target + b] || HOW[target]}`);
+        if (o.recall && document.body.dataset.theme === 'cafe' && t - since > 1700 && Math.max(...prob) > .85) { say(`You just wrote ${b} on the cup. Cross it out and try ${target}.`, 2200); since = t + 4000; }
+      } else say(b === target ? 'Almost. ' + HOW[target] : HOW[target]);
+    };
+    const tick = setInterval(() => { // the button works without a camera, and as a way past a sign the camera keeps missing
+      if (r !== run) { clearInterval(tick); if (cam.listeners === mine) cam.listeners = null; return no('left'); }
+      if (cam.on && performance.now() - started > 14000) $('hold').hidden = false;
+      if (pressed) { set(v.p + .05); if (v.p >= 1) finish(); } else if (!cam.on) set(v.p - .05);
+    }, 45);
+    const b = $('hold'); b.onpointerdown = e => { pressed = true; b.setPointerCapture?.(e.pointerId); }; b.onpointerup = b.onpointercancel = b.onblur = () => { pressed = false; };
+    b.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); pressed = true; } }; b.onkeyup = () => { pressed = false; };
+    $('hint').onclick = () => { $('hint').hidden = true; o.showGuide?.(); };
+  });
+}
 
-        function enterTheWorld() {
-            document.getElementById('intro-screen').style.opacity = 0;
-            setTimeout(() => {
-                document.getElementById('intro-screen').style.display = 'none';
-                document.getElementById('hud').style.display = 'block';
-                
-                if (gameMode === 'letters') {
-                    updateLetterUI();
-                } else {
-                    updateGestureUI();
-                }
-                
-                initGameEngine();
-            }, 1500);
-        }
+// --- The guide panel ---
+const LOOK = { city: { fill: '#211a52', line: '#8575d6', sleeve: '#211a52' }, film: { fill: '#f4f6ee', line: '#4d7886', sleeve: '#5d8794' } };
+const BLOCK = [['#08734a', '#045c3a', '#ffc0dc', '#ffffff'], ['#2543f5', '#1730c4', '#ffd21f', '#ffffff'], ['#ffd21f', '#f2b900', '#e8432b', '#11104a'], ['#ffc0dc', '#ff9cc7', '#2543f5', '#11104a']];
+const MOVES = { J: '<path d="M0 0V52Q0 74 -20 74T-40 56"/><path d="M-48 66L-40 54L-29 63"/>', Z: '<path d="M-28 0H28L-28 52H28"/><path d="M18 42L29 52L18 62"/>' };
+let blockN = 0;
+function guide(target, o = {}) {
+  const T = document.body.dataset.theme, flip = !save.left, bk = BLOCK[blockN % 4], word = target.length > 1;
+  const L = LOOK[T] || { fill: bk[2], line: bk[0], sleeve: bk[3] };
+  $('guide').style.background = T === 'cafe' ? bk[0] : ''; $('guide').style.color = T === 'cafe' ? bk[3] : '';
+  $('glyph').textContent = o.hide ? '?' : target; $('glyph').className = word ? 'word' : ''; $('how').textContent = o.recall && !o.hide ? 'From memory. You know this one.' : o.hide ? 'Copy her hand.' : HOW[target];
+  let g = '';
+  if (word) { const p = { city: { body: '#c9566b', face: '#c98566', shade: '#97593f', hair: '#211a52', fill: '#c98566', line: '#7d452f', sleeve: '#c9566b' }, cafe: { body: bk[3], face: bk[2], shade: bk[1], hair: '#11104a', fill: bk[2], line: bk[0], sleeve: bk[3] }, film: { body: '#3b6476', face: '#e4ece6', shade: '#93b0b4', hair: '#0c2330', fill: '#f4f6ee', line: '#4d7886', sleeve: '#5d8794' } }[T]; $('art').innerHTML = demo(target, p); $('art').hidden = false; return; }
+  const b = { x: 200, y: 320, s: 235, flip, arm: .9, ...L }; if ('GHPQ'.includes(target)) { b.x = flip ? 270 : 130; b.s = 205; b.y = 290; }
+  if (T === 'city') g += `<defs>${WIN('gl', '#ffe08a', 1)}${WIN('gd', '#8d80c4', .35)}<clipPath id="lit"><rect id="litr" x="0" y="480" width="400" height="480"/></clipPath></defs>` + handSVG(target, { ...b, over: 'url(#gd)' }) + `<g clip-path="url(#lit)">${handSVG(target, { ...b, over: 'url(#gl)' })}</g>`;
+  else g += (T === 'cafe' && !o.hide ? `<text x="200" y="400" text-anchor="middle" font-size="520" font-weight="900" fill="${bk[1]}">${target}</text>` : '') + handSVG(target, b);
+  if (MOVES[target]) { const tip = HAND_PTS[target].slice(target === 'J' ? 60 : 24), px = b.x + (flip ? -1 : 1) * tip[0] * b.s / 100, py = b.y + tip[1] * b.s / 100; g = `<g class="mv${target}">${g}</g><g transform="translate(${px + (target === 'J' ? (flip ? 26 : -26) : 0)} ${py - (target === 'Z' ? 40 : -10)}) scale(${save.left ? -1 : 1} 1)" fill="none" stroke="${T === 'city' ? '#211a52' : T === 'film' ? '#f3bd62' : bk[3]}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${MOVES[target]}</g>`; }
+  $('art').innerHTML = `<svg viewBox="0 0 400 480" role="img" aria-label="${o.hide ? 'Her handshape' : 'Handshape for ' + target}">${g}</svg>`; $('art').hidden = !!o.recall && !o.hide;
+}
+const lights = p => { const r = $('litr'); if (r) r.setAttribute('y', 480 - 480 * p); };
+const alphabet = now => { $('strip').className = 'abc'; $('strip').innerHTML = [...ABC].map(l => `<span class="${l === now ? 'now' : save.learned.includes(l) ? 'has' : ''}">${l}</span>`).join(''); $('strip').setAttribute('aria-label', 'Letters learned: ' + (save.learned.length || 'none')); };
+function slots(w, i, o) {
+  const text = o.show || w; let n = 0; $('strip').className = 'slots';
+  $('strip').innerHTML = [...(o.before || '')].map(l => `<span class="has">${l}</span>`).join('') + [...text].map(l => { if (l === ' ') return '<i></i>'; const k = n++; return `<span class="${k === i ? 'now' : k < i ? 'has' : ''}">${k < i ? l : k === i && !o.hide ? l : o.hide ? '?' : l}</span>`; }).join('') + (o.after ? `<span class="burnt">${o.after}</span>` : '');
+}
 
-        // ========== LETTER MODE UI ==========
-        function updateLetterUI() {
-            const data = allLevels[currentLevel];
-            document.getElementById('current-char').innerText = data.char;
-            document.getElementById('hint').innerText = data.hint;
-            document.getElementById('guide-img').src = `https://www.lifeprint.com/asl101/fingerspelling/abc-gifs/${data.img}.gif`;
-            document.getElementById('progress-bar').style.width = '0%';
-        }
+// --- Steps ---
+function caption(text, o = {}) {
+  const r = run; $('text').textContent = text; const b = $('next'); $('extra').innerHTML = ''; b.textContent = o.button || 'Continue'; b.hidden = false; show('scene'); b.focus({ preventScroll: true });
+  return new Promise((ok, no) => { const go = () => { $('scene').onclick = null; r === run ? ok() : no('left'); }; $('scene').onclick = e => { if (!e.target.closest('a,input,.keep')) go(); }; });
+}
+function choose(text, options) { // options: [label, value]
+  const r = run; $('text').textContent = text; $('next').hidden = true; $('scene').onclick = null; show('scene');
+  $('extra').innerHTML = options.map((o, i) => `<button class="btn${i ? ' alt' : ''}">${o[0]}</button>`).join('');
+  return new Promise((ok, no) => [...$('extra').children].forEach((b, i) => { b.onclick = e => { e.stopPropagation(); r === run ? ok(options[i][1]) : no('left'); }; if (!i) b.focus({ preventScroll: true }); }));
+}
+const art = a => { $('pic').innerHTML = ART[a[0]](...a.slice(1).map(x => x === '@' ? save.name || 'YOU' : x)); };
+const STEP = {
+  async say(s) { if (s.art) art(s.art); await caption(s.text); },
+  async sign(s) { show('play'); $('goal').textContent = s.prompt; $('strip').className = 'none'; $('strip').innerHTML = ''; blockN++; guide(s.word); await attempt(s.word, {}); },
+  async learn(s) {
+    let ls = [...s.letters]; const known = ls.filter(l => save.learned.includes(l));
+    if (known.length === ls.length && await choose(`You already know ${ls[0]} to ${ls[ls.length - 1]}.`, [['Skip ahead', false], ['Practice them again', true]]) === false) return;
+    if (known.length < ls.length) ls = ls.filter(l => !known.includes(l));
+    for (const l of ls) { show('play'); $('goal').textContent = 'New letter'; blockN++; guide(l); alphabet(l); await attempt(l, { onProgress: lights }); if (!save.learned.includes(l)) save.learned += l; store(); }
+  },
+  async spell(s) {
+    for (let i = 0; i < s.word.length; i++) {
+      const l = s.word[i]; show('play'); $('goal').textContent = s.prompt; blockN++; const o = { recall: !s.hide, hide: s.hide }; guide(l, o); slots(s.word, i, s);
+      if (document.body.dataset.theme === 'city') $('art').hidden = o.recall;
+      await attempt(l, { recall: !s.hide, onProgress: lights, showGuide: () => { guide(l); }, won: s.hide ? `She signed ${l}` : l });
+      slots(s.word, i + 1, s);
+    }
+    await wait(500);
+  },
+  async name() {
+    const r = run; $('next').hidden = true; $('text').textContent = 'Write your name on the badge.'; show('scene'); $('scene').onclick = null;
+    $('extra').innerHTML = '<label class="keep" for="nm">Letters A to Z, up to eight</label><form class="keep"><input id="nm" maxlength="8" autocomplete="off" spellcheck="false"><button class="btn">Spell it</button></form>';
+    $('nm').value = save.name; $('nm').focus(); const clean = () => $('nm').value.normalize('NFD').toUpperCase().replace(/[^A-Z]/g, '');
+    $('nm').oninput = () => { $('nm').value = clean(); $('bn').textContent = clean(); };
+    save.name = await new Promise((ok, no) => { $('extra').querySelector('form').onsubmit = e => { e.preventDefault(); if (r !== run) no('left'); else if (clean()) ok(clean()); else $('nm').focus(); }; }); store();
+    await STEP.spell({ word: save.name, prompt: 'Your name, on your badge' });
+  }
+};
+async function play(id, from) {
+  const r = ++run, S = STORIES[id]; theme(id); $('story').textContent = S.title; cam.view = null;
+  try {
+    for (let c = from; c < S.chapters.length; c++) {
+      $('chapter').textContent = `Chapter ${c + 1}: ${S.chapters[c].name}`; save.at[id] = c; store();
+      for (const s of S.chapters[c].steps) { live(r); await STEP[s.t](s); }
+    }
+    live(r); save.done[id] = true; save.at[id] = 0; store(); const left = IDS.filter(i => !save.done[i]);
+    await choose(S.end + (S.note ? ' ' + S.note : '') + (left.length ? '' : ' That was the last of the three stories.'), [[left.length ? 'Choose another story' : 'Back to the start', 0]]); home();
+  } catch (e) { if (e !== 'left') throw e; }
+}
 
-        // ========== GESTURE MODE UI ==========
-        function updateGestureUI() {
-            const stage = stages[currentStageIndex];
-            document.getElementById('word-display').innerText = stage.word;
-            document.getElementById('gesture-placeholder').innerText = stage.hint;
-            
-            const progressBar = document.getElementById('progress-bar-gesture');
-            if (!progressBar.style) {
-                const container = document.getElementById('progress-bar-container-gesture');
-                container.innerHTML = '<div id="progress-bar-gesture" style="width: 0%; height: 100%; background: #00f2ff; transition: width 0.1s linear; box-shadow: 0 0 10px #00f2ff;"></div>';
-            }
-            document.getElementById('progress-bar-gesture').style.width = '0%';
-        }
+// --- Start screen: pick a story by holding up one, two or three fingers ---
+let picked = 0;
+function home() {
+  run++; theme('home'); show('pick'); maxHands(1); $('mini').hidden = !cam.on; cam.view = cam.on ? { canvas: $('mini'), small: true } : null; $('ask').textContent = cam.on ? 'Hold up one, two or three fingers to choose.' : 'Three stories, one alphabet. Click one, or choose with your hand.'; $('camera').hidden = cam.on;
+  IDS.forEach((id, i) => { const at = save.at[id] || 0; $('go' + i).textContent = save.done[id] ? 'Finished. Play again' : at ? `Continue with chapter ${at + 1}` : 'Start'; $('re' + i).hidden = !at; });
+  let n = 0, t0 = 0;
+  cam.listeners = (hs, t) => {
+    const c = hs[0] ? count(hs[0]) : 0; if (c !== n) { n = c; t0 = t; }
+    const p = typeof n === 'number' && n ? Math.min(1, (t - t0) / 1300) : 0; IDS.forEach((_, i) => $('p' + i).style.setProperty('--p', i + 1 === n ? p : 0));
+    $('ask').textContent = n === 'W' && t - t0 > 500 ? 'That is a W. In ASL, three uses your thumb: thumb, index, middle.' : 'Hold up one, two or three fingers to choose.'; if (p >= 1) { cam.listeners = null; open(n - 1); }
+  };
+}
+async function open(i, fresh) { cam.listeners = null; if (picked) return; picked = 1; if (!cam.on) await startCamera(); picked = 0; IDS.forEach((_, k) => $('p' + k).style.setProperty('--p', 0)); play(IDS[i], fresh ? 0 : save.at[IDS[i]] || 0); }
 
-        // ========== GESTURE RECOGNITION ==========
-        function checkLetterGesture(lm, char) {
-            const isOpen = (t, p) => lm[t].y < lm[p].y; 
-            const i = isOpen(8,6), m = isOpen(12,10), r = isOpen(16,14), p = isOpen(20,18);
+// --- Practice ---
+async function practice() {
+  const r = ++run; theme('cafe'); $('story').textContent = 'Practice'; $('chapter').textContent = 'Any letter, any order'; cam.view = null; cam.listeners = null;
+  $('keys').innerHTML = [...ABC, ...WORDS].map(l => `<button class="${l.length > 1 ? 'w' : ''}${save.learned.includes(l) ? ' has' : ''}">${l}</button>`).join(''); show('practice');
+  [...$('keys').children].forEach(b => { b.onclick = async () => { const l = b.textContent; if (!cam.on) await startCamera(); if (r !== run) return; show('play'); $('goal').textContent = 'Practice'; blockN++; guide(l); l.length > 1 ? ($('strip').className = 'none') : alphabet(l); try { await attempt(l, {}); if (l.length === 1 && !save.learned.includes(l)) { save.learned += l; store(); } practice(); } catch (e) { if (e !== 'left') throw e; } }; });
+}
 
-            if(char === 'A') return !i && !m && !r && !p && lm[4].y < lm[3].y;
-            if(char === 'B') return i && m && r && p && !isOpen(4,3); 
-            if(char === 'C') {
-                const d = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
-                return d > 0.1 && d < 0.25;
-            }
-            if(char === 'D') return i && !m && !r && !p;
-            if(char === 'E') return !i && !m && !r && !p && lm[4].y > lm[10].y;
-            
-            if(char === 'F') return !i && m && r && p;
-            if(char === 'G') return i && !m && !r && !p && lm[4].x < lm[8].x;
-            if(char === 'H') return i && m && !r && !p;
-            if(char === 'I') return !i && !m && !r && p;
-            if(char === 'J') return !i && !m && !r && p;
-            
-            if(char === 'K') return i && m && !r && !p;
-            if(char === 'L') {
-                const indexUp = i && !m && !r && !p;
-                const thumbSide = Math.abs(lm[4].x - lm[5].x) > 0.08;
-                return indexUp && thumbSide;
-            }
-            if(char === 'M') return !i && !m && !r && !p;
-            if(char === 'N') return !i && !m && !r && !p;
-            if(char === 'O') {
-                const d = Math.hypot(lm[4].x - lm[8].x, lm[4].y - lm[8].y);
-                return d > 0.05 && d < 0.15;
-            }
-            
-            if(char === 'P') {
-                const twoDown = !isOpen(8,6) && isOpen(12,10);
-                return twoDown && !r && !p;
-            }
-            if(char === 'Q') return i && !m && !r && !p;
-            if(char === 'R') return i && m && !r && !p;
-            if(char === 'S') return !i && !m && !r && !p;
-            if(char === 'T') return !i && !m && !r && !p;
-            
-            if(char === 'U') return i && m && !r && !p;
-            if(char === 'V') return i && m && !r && !p;
-            if(char === 'W') return i && m && r && !p;
-            if(char === 'X') return i && !m && !r && !p;
-            if(char === 'Y') return !i && !m && !r && p && lm[4].y < lm[8].y;
-            if(char === 'Z') return i && !m && !r && !p;
-            
-            return false;
-        }
+IDS.forEach((id, i) => { $('p' + i).querySelector('.go').onclick = () => open(i); $('re' + i).onclick = () => open(i, true); });
+$('camera').onclick = async () => { if (await startCamera()) home(); }; $('prac').onclick = practice;
+document.querySelectorAll('.home').forEach(b => { b.onclick = e => { e.stopPropagation(); home(); }; });
+const lefty = () => document.querySelectorAll('.left').forEach(b => { b.setAttribute('aria-pressed', save.left); }); document.querySelectorAll('.left').forEach(b => { b.onclick = () => { save.left = !save.left; store(); lefty(); const g = $('glyph').textContent; if (!$('play').hidden && g !== '?' && !$('art').hidden) guide(g); }; }); lefty();
+$('h0').innerHTML = `<svg viewBox="0 0 400 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs>${WIN('hw', '#ffe08a', 1)}</defs><rect y="250" width="400" height="310" fill="#e67f83"/><rect y="380" width="400" height="180" fill="#ffb27a"/><circle cx="95" cy="330" r="52" fill="#ffd9a0"/>${handSVG('1', { x: 215, y: 468, s: 235, flip: true, arm: 2, fill: '#211a52', line: '#6a5aae', sleeve: '#211a52', over: 'url(#hw)' })}</svg>`;
+$('h1').innerHTML = `<svg viewBox="0 0 400 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${handSVG('V', { x: 210, y: 468, s: 235, flip: true, arm: 2, fill: '#e8432b', line: '#8f1d0c', sleeve: '#2543f5' })}</svg>`;
+$('h2').innerHTML = `<svg viewBox="0 0 400 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="205" cy="370" r="170" fill="#6f9aa5"/><circle cx="205" cy="370" r="118" fill="#a9c6c7"/>${handSVG('3', { x: 215, y: 468, s: 235, flip: true, arm: 2, fill: '#f4f6ee', line: '#4d7886', sleeve: '#0c2330' })}</svg>`;
+home();
 
-        function checkWordGesture(lm, gestureType) {
-            const wristY = lm[0].y;
-            const indexTipY = lm[8].y;
-            const middleTipY = lm[12].y;
-            
-            if (gestureType === 'wave') {
-                const allFingersUp = indexTipY < wristY && middleTipY < wristY;
-                return allFingersUp;
-            }
-            
-            if (gestureType === 'thanks') {
-                const handNearFace = wristY < 0.5;
-                return handNearFace;
-            }
-            
-            if (gestureType === 'why') {
-                const handRaised = wristY < 0.6;
-                return handRaised;
-            }
-            
-            if (gestureType === 'help') {
-                const isOpen = (t, p) => lm[t].y < lm[p].y;
-                const fingersCurled = !isOpen(8,6) && !isOpen(12,10);
-                return fingersCurled;
-            }
-            
-            if (gestureType === 'love') {
-                const handAtCenter = Math.abs(lm[0].x - 0.5) < 0.2;
-                return handAtCenter;
-            }
-            
-            return false;
-        }
-
-        // ========== GAME ENGINE ==========
-        async function initGameEngine() {
-            const video = document.getElementById('input_video');
-            const canvas = document.getElementById('output_canvas');
-            const ctx = canvas.getContext('2d');
-            const container = document.getElementById('video-container');
-
-            const hands = new Hands({ 
-                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}` 
-            });
-            hands.setOptions({ 
-                maxNumHands: 1, 
-                modelComplexity: 1, 
-                minDetectionConfidence: 0.6 
-            });
-
-            hands.onResults((results) => {
-                canvas.width = window.innerWidth;
-                canvas.height = window.innerHeight;
-                ctx.save();
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                ctx.drawImage(results.image, 0, 0, canvas.width, canvas.height);
-
-                if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
-                    const lm = results.multiHandLandmarks[0];
-                    drawConnectors(ctx, lm, HAND_CONNECTIONS, {color: '#00f2ff', lineWidth: 2});
-
-                    if (isTransitioning) {
-                        ctx.restore();
-                        return;
-                    }
-
-                    let gestureMatch = false;
-                    let progressBarId;
-
-                    if (gameMode === 'letters' && currentLevel < allLevels.length) {
-                        gestureMatch = checkLetterGesture(lm, allLevels[currentLevel].char);
-                        progressBarId = 'progress-bar';
-                    } else if (gameMode === 'gestures' && currentStageIndex < stages.length) {
-                        gestureMatch = checkWordGesture(lm, stages[currentStageIndex].gesture);
-                        progressBarId = 'progress-bar-gesture';
-                    }
-
-                    if (gestureMatch) {
-                        holdTimer++;
-                        const pBar = document.getElementById(progressBarId);
-                        if (pBar) {
-                            pBar.style.width = `${(holdTimer / REQUIRED_HOLD) * 100}%`;
-                        }
-
-                        if (holdTimer >= REQUIRED_HOLD) {
-                            isTransitioning = true;
-                            holdTimer = 0;
-                            triggerSuccess(container);
-                        }
-                    } else {
-                        holdTimer = Math.max(0, holdTimer - 2);
-                        const pBar = document.getElementById(progressBarId);
-                        if (pBar) {
-                            pBar.style.width = `${(holdTimer / REQUIRED_HOLD) * 100}%`;
-                        }
-                    }
-                }
-                ctx.restore();
-            });
-
-            const camera = new Camera(video, {
-                onFrame: async () => { await hands.send({image: video}); },
-                width: 1280, height: 720
-            });
-            camera.start();
-        }
-
-        // ========== SUCCESS & PROGRESSION ==========
-        function triggerSuccess(container) {
-            container.classList.add('awakened');
-            setTimeout(() => {
-                if (gameMode === 'letters') {
-                    nextLetter();
-                } else {
-                    showCutscene(currentStageIndex);
-                }
-                container.classList.remove('awakened');
-            }, 1500);
-        }
-
-        function nextLetter() {
-            currentLevel++;
-            
-            let completedLetters = 0;
-            for (let i = 0; i <= currentStageIndex; i++) {
-                completedLetters += stages[i].letters.length;
-            }
-            
-            if (currentLevel === completedLetters && currentStageIndex < stages.length) {
-                showCutscene(currentStageIndex);
-            } else if (currentLevel < allLevels.length) {
-                updateLetterUI();
-                isTransitioning = false;
-            } else {
-                gameComplete();
-            }
-        }
-
-        // ========== CUTSCENE SYSTEM ==========
-        function showCutscene(stageIndex) {
-            const stage = stages[stageIndex];
-            
-            document.getElementById('hud').style.display = 'none';
-            
-            const sceneElement = document.getElementById('pixel-scene');
-            sceneElement.className = 'pixel-scene scene-city';
-            sceneElement.innerHTML = '';
-            
-            if (stage.scene === 'city-door') {
-                sceneElement.innerHTML = '<div class="pixel-door"></div>';
-            } else if (stage.scene === 'city-npc') {
-                sceneElement.innerHTML = `
-                    <div class="pixel-npc">
-                        <div class="npc-eyes"></div>
-                        <div class="npc-arm left"></div>
-                        <div class="npc-arm right"></div>
-                        <div class="npc-legs"></div>
-                    </div>
-                `;
-            } else if (stage.scene === 'city-guardian') {
-                sceneElement.innerHTML = '<div class="pixel-guardian"></div>';
-            } else if (stage.scene === 'city-bridge') {
-                sceneElement.innerHTML = '<div class="pixel-bridge"></div>';
-            } else if (stage.scene === 'city-tower') {
-                sceneElement.innerHTML = '<div class="pixel-tower"></div>';
-            }
-            
-            currentDialogues = stage.dialogues;
-            dialogueIndex = 0;
-            
-            const cutscene = document.getElementById('cutscene-screen');
-            cutscene.style.display = 'block';
-            setTimeout(() => {
-                cutscene.style.opacity = 1;
-                displayDialogue();
-            }, 100);
-        }
-
-        function displayDialogue() {
-            if (dialogueIndex < currentDialogues.length) {
-                const dialogue = currentDialogues[dialogueIndex];
-                document.getElementById('speaker-name').innerText = dialogue.speaker;
-                document.getElementById('dialogue-text').innerText = dialogue.text;
-            }
-        }
-
-        function advanceDialogue() {
-            dialogueIndex++;
-            
-            if (dialogueIndex < currentDialogues.length) {
-                displayDialogue();
-            } else {
-                const stage = stages[currentStageIndex];
-                totalFragments += stage.fragments;
-                document.getElementById('fragment-count').innerText = totalFragments;
-                
-                const cutscene = document.getElementById('cutscene-screen');
-                cutscene.style.opacity = 0;
-                
-                setTimeout(() => {
-                    cutscene.style.display = 'none';
-                    currentStageIndex++;
-                    
-                    if (gameMode === 'letters' && currentLevel < allLevels.length) {
-                        document.getElementById('hud').style.display = 'block';
-                        updateLetterUI();
-                        isTransitioning = false;
-                    } else if (gameMode === 'gestures' && currentStageIndex < stages.length) {
-                        document.getElementById('hud').style.display = 'block';
-                        updateGestureUI();
-                        isTransitioning = false;
-                    } else {
-                        gameComplete();
-                    }
-                }, 300);
-            }
-        }
-
-        function gameComplete() {
-            document.getElementById('video-container').style.filter = "none";
-        }
-
-    </script>
+</script>
 </body>
 </html>
